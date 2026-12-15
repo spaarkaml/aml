@@ -14,3 +14,20 @@ export function setActiveEditor(editor: Editor | null): void {
 export function getActiveEditor(): Editor | null {
   return active;
 }
+
+let caretAtEnd = false;
+
+/**
+ * Asks the next note that opens to put the caret at its end rather than its start. A Daily
+ * note is opened to add to, and the place to add is the bottom of it.
+ */
+export function openAtEnd(): void {
+  caretAtEnd = true;
+}
+
+/** Where the note now opening should put the caret; asking uses the request up. */
+export function takeCaretPlace(): "start" | "end" {
+  const place = caretAtEnd ? "end" : "start";
+  caretAtEnd = false;
+  return place;
+}

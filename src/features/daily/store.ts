@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { openAtEnd } from "@/features/editor/editorRef";
+import { useEditorStore } from "@/features/editor/store";
 import { useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
 import { useTabsStore } from "@/features/tabs/store";
@@ -41,6 +43,9 @@ export const useDailyStore = create<DailyState>((set, get) => ({
       set((s) => ({ dates: [date, ...s.dates.filter((d) => d !== date)].sort().reverse() }));
       await useFolioStore.getState().refreshTree();
     }
+    // A Daily note is opened to add to it, so the caret goes where the adding happens —
+    // unless it is already the note on screen, when the caret is wherever it was left.
+    if (useEditorStore.getState().path !== path) openAtEnd();
     useTabsStore.getState().open(path);
     set({ anchor: date });
     return path;

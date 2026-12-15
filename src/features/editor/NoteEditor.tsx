@@ -7,7 +7,7 @@ import { SpellMenu } from "@/features/spell/SpellMenu";
 import { useWritingStore } from "@/features/writing/store";
 import type { PmNode } from "@/lib/markdown";
 import { EditorMenu } from "./EditorMenu";
-import { setActiveEditor } from "./editorRef";
+import { setActiveEditor, takeCaretPlace } from "./editorRef";
 import { amlExtensions } from "./extensions";
 import styles from "./NoteEditor.module.css";
 import { handleDrop, handlePaste } from "./paste";
@@ -75,7 +75,10 @@ export function NoteEditor() {
     // Browser's inline rename that opens together with a new note).
     const el = document.activeElement;
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
-    editor?.commands.focus("start", { scrollIntoView: false });
+    // Only once there is an editor to tell: asking where the caret goes uses the request up.
+    if (!editor) return;
+    const place = takeCaretPlace();
+    editor.commands.focus(place, { scrollIntoView: place === "end" });
   }, [editor]);
 
   if (!path) return null;
