@@ -12,6 +12,8 @@
 
 /** What a node *is*. The shape follows from the kind, so the drawing cannot contradict it. */
 export type NodeKind =
+  // Plain: a card for free text, which is what most planning is made of
+  | "card"
   // People and actors
   | "person"
   | "self"
@@ -31,6 +33,7 @@ export type NodeKind =
 
 /** How one thing bears on another. */
 export type EdgeKind =
+  | "leads"
   | "directed"
   | "mutual"
   | "inhibits"
@@ -135,7 +138,13 @@ export interface DiagramGroup {
 }
 
 export interface Diagram {
-  /** The drawing's own size. The exported SVG's viewBox, and what compile lays out against. */
+  /**
+   * The page: the exported SVG's viewBox, and what compile lays out against. Its corner is
+   * part of it because a drawing grows whichever way you take it — a page pinned to the
+   * origin would cut off anything put to the left of or above where you started.
+   */
+  x: number;
+  y: number;
   width: number;
   height: number;
   groups: DiagramGroup[];
@@ -143,14 +152,22 @@ export interface Diagram {
   edges: DiagramEdge[];
 }
 
+/** Where a new thing lands and how far a drag or a nudge moves: a small grid, so drawings stay tidy. */
+export const GRID = 4;
+
 export function emptyDiagram(): Diagram {
-  return { width: 720, height: 520, groups: [], nodes: [], edges: [] };
+  return { x: 0, y: 0, width: 720, height: 520, groups: [], nodes: [], edges: [] };
 }
+
+export type Family = "Basics" | "People" | "Mind" | "World";
+
+/** The order the palette lists them in: the plain card first, the specialist sets after. */
+export const FAMILIES: Family[] = ["Basics", "People", "Mind", "World"];
 
 interface KindInfo {
   label: string;
   /** What the palette groups it under. */
-  family: "People" | "Mind" | "World";
+  family: Family;
   w: number;
   h: number;
   tone: Tone;
@@ -164,8 +181,11 @@ interface KindInfo {
  * The People row is the genogram vocabulary (an individual, the index person, a household,
  * an institution); Mind is the formulation vocabulary (the four boxes of a hot-cross-bun);
  * World is what acts on a person from outside, which is where an influence diagram lives.
+ * The card comes before all of them and belongs to none: it says nothing about what is
+ * written on it, which is what a plot beat, a quest step or a loose thought needs.
  */
 export const KINDS: Record<NodeKind, KindInfo> = {
+  card: { label: "Card", family: "Basics", w: 168, h: 76, tone: "neutral", placeholder: "Card" },
   person: { label: "Person", family: "People", w: 96, h: 96, tone: "teal", placeholder: "Person" },
   self: { label: "Subject", family: "People", w: 96, h: 96, tone: "teal", placeholder: "Subject" },
   people: { label: "Group", family: "People", w: 128, h: 88, tone: "teal", placeholder: "Group" },
@@ -223,7 +243,12 @@ export const KINDS: Record<NodeKind, KindInfo> = {
   note: { label: "Note", family: "World", w: 168, h: 44, tone: "neutral", placeholder: "Note" },
 };
 
+/**
+ * `leads` and `directed` are drawn alike and mean different things: one says only that this
+ * comes before that, the other claims an influence. A new link is the one that claims least.
+ */
 export const EDGE_LABELS: Record<EdgeKind, string> = {
+  leads: "Leads to",
   directed: "Influences",
   mutual: "Both ways",
   inhibits: "Suppresses",
@@ -279,19 +304,14 @@ export function addGroup(d: Diagram, shape: GroupShape, x: number, y: number): [
     w,
     h,
     tone: "slate",
-    text: "System",
+    text: "Group",
   };
   // Groups are drawn behind, biggest first, so a small one inside a big one stays visible.
   const groups = [...d.groups, group].sort((a, b) => b.w * b.h - a.w * a.h);
   return [{ ...d, groups }, id];
 }
 
-export function connect(
-  d: Diagram,
-  from: string,
-  to: string,
-  kind: EdgeKind = "directed",
-): Diagram {
+export function connect(d: Diagram, from: string, to: string, kind: EdgeKind = "leads"): Diagram {
   if (from === to) return d;
   const id = nextId(
     "e",
@@ -357,16 +377,68 @@ export function anchor(
   return { x: c.x + dx * t, y: c.y + dy * t };
 }
 
-/** The smallest box holding everything, with room to breathe. Used by "Fit to drawing". */
-export function extent(d: Diagram, margin = 32): { width: number; height: number } {
-  let right = 0;
-  let bottom = 0;
-  for (const item of [...d.nodes, ...d.groups]) {
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The box round every shape and group, or `null` when nothing is drawn yet. */
+export function contentBox(d: Diagram): Box | null {
+  const items = [...d.nodes, ...d.groups];
+  if (items.length === 0) return null;
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const item of items) {
+    left = Math.min(left, item.x);
+    top = Math.min(top, item.y);
     right = Math.max(right, item.x + item.w);
     bottom = Math.max(bottom, item.y + item.h);
   }
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/**
+ * The smallest page holding everything, with room to breathe on all four sides. Used by
+ * "Fit to drawing". A drawing smaller than the least page sits in the middle of it.
+ */
+export function extent(
+  d: Diagram,
+  margin = 32,
+): { x: number; y: number; width: number; height: number } {
+  const box = contentBox(d);
+  if (!box) return { x: 0, y: 0, width: 320, height: 240 };
+  const width = Math.max(320, Math.ceil(box.w + margin * 2));
+  const height = Math.max(240, Math.ceil(box.h + margin * 2));
   return {
-    width: Math.max(320, Math.round(right + margin)),
-    height: Math.max(240, Math.round(bottom + margin)),
+    x: Math.floor(box.x - (width - box.w) / 2),
+    y: Math.floor(box.y - (height - box.h) / 2),
+    width,
+    height,
   };
+}
+
+/**
+ * The diagram with its page grown to hold everything on it.
+ *
+ * This is what is drawn as the page and what is written to the file, so nothing you placed can
+ * be cut off by an edge you were not looking at. It only ever grows, and only on the sides that
+ * are overrun: a drawing that already fits comes back untouched — the same object — which is
+ * what keeps a file saved before pages could grow leftwards byte-for-byte what it was.
+ */
+export function framed(d: Diagram, margin = 32): Diagram {
+  const box = contentBox(d);
+  if (!box) return d;
+  const left = box.x < d.x ? Math.floor(box.x - margin) : d.x;
+  const top = box.y < d.y ? Math.floor(box.y - margin) : d.y;
+  const right = box.x + box.w > d.x + d.width ? Math.ceil(box.x + box.w + margin) : d.x + d.width;
+  const bottom =
+    box.y + box.h > d.y + d.height ? Math.ceil(box.y + box.h + margin) : d.y + d.height;
+  if (left === d.x && top === d.y && right === d.x + d.width && bottom === d.y + d.height) {
+    return d;
+  }
+  return { ...d, x: left, y: top, width: right - left, height: bottom - top };
 }

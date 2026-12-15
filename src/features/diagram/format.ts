@@ -16,6 +16,7 @@ import {
   type DiagramEdge,
   type DiagramGroup,
   type DiagramNode,
+  EDGE_LABELS,
   type EdgeKind,
   emptyDiagram,
   type GroupShape,
@@ -94,21 +95,21 @@ function tone(raw: string | undefined, fallback: Tone = "neutral"): Tone {
   return TONES.includes(raw as Tone) ? (raw as Tone) : fallback;
 }
 
-const EDGE_KINDS: EdgeKind[] = [
-  "directed",
-  "mutual",
-  "inhibits",
-  "weak",
-  "flow",
-  "close",
-  "conflict",
-  "cutoff",
-  "plain",
-];
+const EDGE_KINDS = Object.keys(EDGE_LABELS) as EdgeKind[];
+
+/**
+ * The page's corner is written only when it is not the origin, so a drawing that never left
+ * the page it started on is the same text it always was — and an AML from before pages had a
+ * corner reads the rest of the line and ignores the two keys it does not know.
+ */
+function sizeLine(d: Diagram): string {
+  const corner = d.x !== 0 || d.y !== 0 ? `x=${d.x} y=${d.y} ` : "";
+  return `size ${corner}w=${d.width} h=${d.height}`;
+}
 
 /** The model, as it is written into the SVG. Deterministic: the same diagram is the same text. */
 export function serialise(d: Diagram): string {
-  const lines: string[] = [`${MARKER} ${VERSION}`, `size w=${d.width} h=${d.height}`];
+  const lines: string[] = [`${MARKER} ${VERSION}`, sizeLine(d)];
   for (const g of d.groups) {
     lines.push(
       `group id=${g.id} shape=${g.shape} x=${g.x} y=${g.y} w=${g.w} h=${g.h} tone=${g.tone} text=${quote(g.text)}`,
@@ -147,6 +148,8 @@ export function parse(text: string): Diagram {
     const record = line.slice(0, space);
     const f = fields(line.slice(space + 1));
     if (record === "size") {
+      d.x = num(f, "x", 0);
+      d.y = num(f, "y", 0);
       d.width = Math.max(120, num(f, "w", d.width));
       d.height = Math.max(120, num(f, "h", d.height));
     } else if (record === "group") {
@@ -242,12 +245,15 @@ export function stylesheet(): string {
 
 /** Wraps drawn markup into a complete, standalone SVG document carrying its own model. */
 export function toSvg(d: Diagram, body: string): string {
+  // The viewBox starts at the page's corner, so shapes keep the coordinates they were drawn
+  // at whichever way the page has grown; the paper has to start there too to stay under them.
+  const corner = d.x !== 0 || d.y !== 0 ? `x="${d.x}" y="${d.y}" ` : "";
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${d.width}" height="${d.height}"`,
-    ` viewBox="0 0 ${d.width} ${d.height}" role="img">`,
+    ` viewBox="${d.x} ${d.y} ${d.width} ${d.height}" role="img">`,
     `<metadata id="${MARKER}">\n${escapeXml(serialise(d))}\n</metadata>`,
     `<style>${stylesheet()}</style>`,
-    `<rect width="${d.width}" height="${d.height}" fill="var(--paper)"/>`,
+    `<rect ${corner}width="${d.width}" height="${d.height}" fill="var(--paper)"/>`,
     body,
     "</svg>",
   ].join("");

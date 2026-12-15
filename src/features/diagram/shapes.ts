@@ -93,6 +93,8 @@ export function outlineOf(node: DiagramNode): string {
         [x, y + h / 2],
       ]);
     }
+    case "card":
+      return roundedRect(x, y, w, h, r(12));
     case "body":
       return roundedRect(x, y, w, h, h / 2);
     case "belief":
@@ -191,6 +193,7 @@ export function edgeGeometry(edge: DiagramEdge, from: DiagramNode, to: DiagramNo
   let width = 1.6;
 
   switch (edge.kind) {
+    case "leads":
     case "directed":
     case "weak":
       heads.push({ d: arrowHead(b, angle, HEAD), filled: true });
