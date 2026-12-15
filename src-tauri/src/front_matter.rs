@@ -212,7 +212,7 @@ pub fn get_list(text: &str, key: &str) -> Vec<String> {
 
 /// The items of a flow list. A comma inside quotes belongs to its item, and a quote only
 /// opens an item at its start — anywhere else it is an ordinary character.
-fn split_flow(inner: &str) -> Vec<String> {
+pub(crate) fn split_flow(inner: &str) -> Vec<String> {
     let mut items = Vec::new();
     let mut current = String::new();
     let mut quote: Option<char> = None;

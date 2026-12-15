@@ -111,14 +111,29 @@ Dashboard offers **Add a Story Bible**.
 
 **Dependencies:** none added (`regex` is already in the tree).
 
+## As built
+- The screen is `AppearancesScreen.tsx` beside the pure `appearances.ts`, for the same
+  case-insensitive reason the Threads screen is `ThreadsScreen.tsx`.
+- A column's header is its name (a part's, or a top-level document's), cut short with the
+  full name as its tooltip; a part's column opens the part's first document.
+- A second Project's Views are named for it (*Cast — Other Book*), so two story bibles in one
+  Folio do not produce two Views called *Cast*.
+- A Type with no Template still makes a typed note: the note is created empty and `type:` is
+  set on it afterwards.
+- The palette has *Project: Story Bible and Appearances*, which opens the bible and makes one
+  the first time; the Dashboard's button is **Add a Story Bible** until there is one and
+  **Appearances** after.
+- Each starting Type is given an icon in `.aml/types.yaml` if it has none; the colour is the
+  one every Type gets from its id, so nothing is written for it.
+
 ## Acceptance criteria
-- [ ] Adding a story bible writes the manifest line, the four Templates and four Views, and
+- [x] Adding a story bible writes the manifest line, the four Templates and four Views, and
       running it twice changes nothing the second time.
-- [ ] Notes under the bible folder are not in the Binder, the Corkboard or the word count.
-- [ ] A document naming a character by title, by alias and by link counts all three; a
+- [x] Notes under the bible folder are not in the Binder, the Corkboard or the word count.
+- [x] A document naming a character by title, by alias and by link counts all three; a
       lower-case word that merely matches a name does not.
-- [ ] The manifest's `bible:` line round-trips, and a Project without one behaves as before.
-- [ ] E2E: add a bible, create a character with an alias, and see it appear against the
+- [x] The manifest's `bible:` line round-trips, and a Project without one behaves as before.
+- [x] E2E: add a bible, create a character with an alias, and see it appear against the
       chapters that name it; *Cast* opens as a View with the character in it.
 - [ ] **Gate 5:** `docs/qa/stage-5.md` (new rows).
 

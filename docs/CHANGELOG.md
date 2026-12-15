@@ -4,6 +4,29 @@ All notable changes. Format: one entry per work package.
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-15
+
+### WP-7.6 — Views (2026-12-15)
+- **A View is a saved search shown as a table.** One row per note, one column per property: every character with their role and what they want, every chapter with its status and word count, everything tagged `#todo`. Make one from any search with **Save as View**, or from the Overview.
+- **The columns are your own front matter.** *+ Column* offers the properties the matching notes actually carry, plus folder, words, modified and tags. A View of one Type starts with that Type's fields already in place.
+- **A cell is the note.** Click one to edit it and the value is written into that note's front matter — with a Snapshot first, like any other edit. A property that holds a list is shown and edited in the note instead.
+- Click a header to sort, again to reverse; numbers sort as numbers, and *Words* is totalled at the foot.
+- Views live in the Folio (`.aml/views/`, one small file each), so they sync to the other computer. They are on the Overview and in the palette, one command per View.
+
+### WP-5.10 — Plot threads (2026-12-15)
+- **See a book by its plot threads.** A new **Threads** tab on a Project lays the manuscript out left to right, with a lane for each thread — the main plot, the romance, the mystery — and a card wherever a document advances it.
+- **The gaps are the point.** Each lane says how much of the book it is in and its longest absence, so the subplot that goes quiet for six chapters is something you can see rather than something a reader finds.
+- A document can be on several threads; that is where the strands cross. Drag a card to another lane to move it, or tick threads from the card's menu.
+- A thread is a `threads:` property on the document, so it is still plain markdown; the Project only remembers the order of the lanes. Add, rename, reorder and remove threads from the screen.
+- Documents on no thread have a lane of their own, so unassigned work is visible.
+- Fixed on the way: a front-matter list with a comma inside quotes (`[Main plot, "The debt, and who pays"]`) was split at that comma by the index. It is now read the way it is written.
+
+### WP-5.9 — The story bible (2026-12-15)
+- **Keep the people, places, factions and things of a story beside the manuscript.** *Add a Story Bible* on a Project makes a `bible` folder, four Types with Templates you can change (character, place, faction, item), and a View of each.
+- **Appearances are read, not recorded.** A new **Appearances** tab shows every bible note against the manuscript: a dot wherever a chapter names it, heavier the more often. Nothing is tagged — AML reads the names out of your prose.
+- **`aliases` is how one person has three names.** *Anna*, *Annie* and *Ms Kovacs* are counted together when the character's note lists them. Each row says how much of the book they are in and where they were last seen.
+- Bible notes are not manuscript: they stay out of the Binder, the Corkboard, the word count and a compile.
+
 ## 0.5.4 — 2026-10-23
 
 ### WP-4.7 — Sync that repairs itself (2026-10-23)

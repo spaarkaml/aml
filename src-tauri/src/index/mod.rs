@@ -4,6 +4,7 @@
 //! rebuilt on demand. Never lives inside the Folio (ADR-004).
 
 pub mod backlinks;
+pub mod bible;
 pub mod extract;
 pub mod graph;
 pub mod links;

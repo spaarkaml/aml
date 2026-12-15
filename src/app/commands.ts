@@ -475,6 +475,27 @@ export const SHELL_COMMANDS: Command[] = [
     },
   },
   {
+    id: "project.threads",
+    title: "Project: Threads",
+    group: "Project",
+    run: () => {
+      const project = useProjectStore.getState();
+      if (project.current) project.show("threads");
+    },
+  },
+  {
+    // One command for both halves: it opens the story bible, and makes one the first time.
+    id: "project.appearances",
+    title: "Project: Story Bible and Appearances",
+    group: "Project",
+    run: () => {
+      const project = useProjectStore.getState();
+      if (!project.current) return;
+      if (project.project?.bible) project.show("appearances");
+      else void project.addBible();
+    },
+  },
+  {
     id: "project.leave",
     title: "Project: Back to the whole Folio",
     group: "Project",

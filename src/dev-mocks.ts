@@ -384,7 +384,6 @@ const templates = new Map<string, string>([
   ["Chapter", "---\ntype: chapter\nstatus: drafting\npov:\n---\n\n# {{title}}\n"],
 ]);
 
-/* ---- note types (WP-3.3): mirrors src-tauri/src/note_types.rs ---- */
 /* ---------------- Views (WP-7.6) ----------------
    Kept in localStorage rather than a module variable, because the real commands write files
    in `.aml/views/` and a View has to outlive a reload for the tests to say anything. */
@@ -483,6 +482,7 @@ function mockViewRows(query: string, columns: string[], sort: string) {
   return { rows: rows.slice(0, 2000), keys, total: found.total, error: null };
 }
 
+/* ---- note types (WP-3.3): mirrors src-tauri/src/note_types.rs ---- */
 const TYPES_KEY = "aml.mock.types";
 const TYPE_PALETTE = ["#006078", "#e37c78", "#82bac4", "#7a5c9e", "#4c8b5a", "#c08a2e"];
 
@@ -816,6 +816,8 @@ interface MockManifest {
   exclude: string[];
   /** The order of the plot threads' lanes (WP-5.10). */
   threads: string[];
+  /** The Project-relative story bible folder, once the Project has one (WP-5.9). */
+  bible: string | null;
 }
 
 const manifests = new Map<string, MockManifest>([
@@ -828,6 +830,7 @@ const manifests = new Map<string, MockManifest>([
       binder: [],
       exclude: [],
       threads: [],
+      bible: null,
     },
   ],
 ]);
@@ -957,7 +960,10 @@ function mockBinder(project: string) {
   const relOf = (p: string) => p.slice(project.length + 1);
   const out: Array<Record<string, unknown>> = [];
   const walk = (children: TreeNode[], depth: number, excluded: boolean) => {
-    const kept = [...children].filter((c) => c.kind !== "file");
+    // The story bible is about the book, not in it: its folder is not part of the Binder.
+    const kept = [...children].filter(
+      (c) => c.kind !== "file" && !(c.kind === "folder" && relOf(c.path) === m.bible),
+    );
     kept.sort((a, b) => {
       const ia = order.get(relOf(a.path)) ?? Number.MAX_SAFE_INTEGER;
       const ib = order.get(relOf(b.path)) ?? Number.MAX_SAFE_INTEGER;
@@ -1005,7 +1011,92 @@ function mockProject(path: string) {
     deadline: m.deadline,
     binder,
     threads: [...m.threads, ...unlisted],
+    bible: m.bible ? `${path}/${m.bible}` : null,
   };
+}
+
+/* ---- the story bible (WP-5.9): mirrors src-tauri/src/bible.rs ---- */
+const BIBLE_TEMPLATES: Array<[string, string, string]> = [
+  [
+    "character",
+    "Cast",
+    "---\ntype: character\naliases: []\nrole:\nwants:\nobstacle:\narc:\n---\n\n# {{title}}\n",
+  ],
+  ["place", "Places", "---\ntype: place\naliases: []\nkind:\nregion:\n---\n\n# {{title}}\n"],
+  ["faction", "Factions", "---\ntype: faction\naliases: []\nkind:\nleader:\n---\n\n# {{title}}\n"],
+  ["item", "Items", "---\ntype: item\naliases: []\nowner:\nsignificance:\n---\n\n# {{title}}\n"],
+];
+
+function mockBibleCreate(project: string) {
+  const m = manifests.get(project);
+  if (!m) throw { kind: "notFound", detail: project };
+  m.bible ??= "bible";
+  const bible = `${project}/${m.bible}`;
+  ensureFolder(bible);
+  const views = mockViews();
+  for (const [id, name, text] of BIBLE_TEMPLATES) {
+    if (!templates.has(id)) templates.set(id, text);
+    const query = `type:${id} path:"${bible}"`;
+    if (views.some((v) => v.query === query)) continue;
+    views.push({
+      id: mockSlug(
+        name,
+        views.map((v) => v.id),
+      ),
+      name,
+      query,
+      sort: "",
+      columns: templateFields(templates.get(id) ?? ""),
+    });
+  }
+  localStorage.setItem(VIEWS_KEY, JSON.stringify(views));
+  return mockProject(project);
+}
+
+/** How often each name is said in `text`: whole words, in the case they are written in. */
+function mockMentions(text: string, names: string[]): number {
+  const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}_]/u.test(c);
+  const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const sorted = [...new Set(names)]
+    .filter((n) => n.length >= 2)
+    .sort((a, b) => b.length - a.length);
+  if (sorted.length === 0) return 0;
+  let count = 0;
+  for (const m of text.matchAll(new RegExp(sorted.map(esc).join("|"), "gu"))) {
+    const at = m.index ?? 0;
+    const hit = m[0];
+    const open = !(isWord(hit[0]) && isWord(text[at - 1]));
+    const shut = !(isWord(hit[hit.length - 1]) && isWord(text[at + hit.length]));
+    if (open && shut) count += 1;
+  }
+  return count;
+}
+
+function mockAppearances(project: string) {
+  const bible = mockProject(project).bible;
+  if (!bible) return { rows: [] };
+  const documents = mockBinder(project).filter((i) => i.kind === "note");
+  const rows = [...notes.entries()]
+    .filter(([path]) => path.startsWith(`${bible}/`))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, n]) => {
+      const props = mockPropValues(n.text);
+      const title = mockTitle(path, n.text);
+      const names = [title, mockStem(path), ...(props.get("aliases") ?? [])];
+      return {
+        path,
+        title,
+        type: (props.get("type")?.[0] ?? "").toLowerCase(),
+        documents: documents
+          .map((d) => {
+            const text = notes.get(String(d.path))?.text ?? "";
+            const body = text.replace(/^---\n[\s\S]*?\n---\n?/, "");
+            return { path: String(d.path), count: mockMentions(body, names) };
+          })
+          .filter((d) => d.count > 0),
+      };
+    });
+  return { rows };
 }
 
 function mockProjectsList() {
@@ -1763,6 +1854,7 @@ export function installDevMocks(): void {
           binder: [],
           exclude: [],
           threads: [],
+          bible: null,
         });
         return mockProject(path);
       }
@@ -1842,6 +1934,10 @@ export function installDevMocks(): void {
         m.threads = renamed(m.threads);
         return mockProject(path);
       }
+      case "project_bible_create":
+        return mockBibleCreate(String(a.path));
+      case "project_appearances":
+        return mockAppearances(String(a.path));
       case "project_of_note": {
         const path = String(a.path);
         const owners = [...manifests.keys()].filter((p) => path.startsWith(`${p}/`));

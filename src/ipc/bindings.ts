@@ -157,6 +157,18 @@ export const commands = {
 	projectThreadRename: (path: string, from: string, to: string) => typedError<Project, FolioError>(__TAURI_INVOKE("project_thread_rename", { path, from, to })),
 	/**  The Project folder a note belongs to, or null — the innermost one when they nest. */
 	projectOfNote: (path: string) => typedError<string | null, FolioError>(__TAURI_INVOKE("project_of_note", { path })),
+	/**
+	 *  Gives the Project a story bible (WP-5.9): a folder the manifest names, the four starting
+	 *  Templates, an icon for each of their Types and a View of each. Every step leaves alone
+	 *  what is already there, so asking twice changes nothing the second time.
+	 */
+	projectBibleCreate: (path: string) => typedError<Project, FolioError>(__TAURI_INVOKE("project_bible_create", { path })),
+	/**
+	 *  Where the story bible's notes turn up in the manuscript: for each, the documents whose
+	 *  text names it and how often. Read from the files every time — nothing about an
+	 *  appearance is recorded anywhere, so none of it can be out of date.
+	 */
+	projectAppearances: (path: string) => typedError<Appearances, FolioError>(__TAURI_INVOKE("project_appearances", { path })),
 	/**  The Folio's appearance settings, or all-absent when it has none of its own. */
 	appearanceRead: () => typedError<Appearance, FolioError>(__TAURI_INVOKE("appearance_read")),
 	/**  Saves appearance to `.aml/config.yaml`, leaving every other setting in the file alone. */
@@ -292,6 +304,26 @@ export type Appearance = {
 	/**  Token name (`bg`, `text`, …) to `#rrggbb`, per mode. */
 	paper: { [key in string]: string },
 	ink: { [key in string]: string },
+};
+
+/**  How often one document names one bible note. */
+export type AppearanceCount = {
+	/**  Folio-relative path of the document. */
+	path: string,
+	count: number,
+};
+
+/**  A bible note and every document that names it. */
+export type AppearanceRow = {
+	path: string,
+	title: string,
+	type: string,
+	/**  In the order the documents were given — Binder order — and only those that name it. */
+	documents: AppearanceCount[],
+};
+
+export type Appearances = {
+	rows: AppearanceRow[],
 };
 
 export type AssetInfo = {
@@ -584,6 +616,11 @@ export type Project = {
 	 *  it has never listed, alphabetically.
 	 */
 	threads: string[],
+	/**
+	 *  Folio-relative folder of the story bible, when the Project has one (WP-5.9). Its
+	 *  notes are not documents: they are not in `binder`.
+	 */
+	bible: string | null,
 };
 
 /**  A Project folder as the Overview lists it, without reading its manifest. */

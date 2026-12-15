@@ -42,6 +42,9 @@ pub const STATUS_KEY: &str = "status";
 /// The plot threads a document is on (WP-5.10): a list, because one document may be on
 /// several, and where two threads share a document is where the book's strands cross.
 pub const THREADS_KEY: &str = "threads";
+/// The folder a new story bible is made in (WP-5.9). Only a default: the manifest says where
+/// a Project's bible actually is.
+pub const BIBLE_DIR: &str = "bible";
 
 /// A Project folder as the Overview lists it, without reading its manifest.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -69,6 +72,11 @@ pub struct Manifest {
     /// exists the moment a document names it, and one listed here that no document is on
     /// still has its lane — it may have been named before it was written.
     pub threads: Vec<String>,
+    /// The Project-relative folder holding the story bible (WP-5.9), when the Project has
+    /// one. A line here rather than a reserved folder name: a folder is only a story bible
+    /// if the Project says so, and one that already has a `bible` folder full of chapters
+    /// is not silently emptied out of its own Binder.
+    pub bible: Option<String>,
     /// Top-level blocks this version does not model, kept verbatim and written back.
     pub extra: Vec<String>,
 }
@@ -109,6 +117,9 @@ pub struct Project {
     /// Every plot thread, in lane order: the manifest's, then the ones documents are on that
     /// it has never listed, alphabetically.
     pub threads: Vec<String>,
+    /// Folio-relative folder of the story bible, when the Project has one (WP-5.9). Its
+    /// notes are not documents: they are not in `binder`.
+    pub bible: Option<String>,
 }
 
 /// Per-note facts the Binder shows, from the index (WP-5.1): words and the card's properties.
@@ -175,6 +186,7 @@ pub fn parse(text: &str) -> Manifest {
                 "binder" => list = Some(Block::Binder),
                 "exclude" => list = Some(Block::Exclude),
                 "threads" => list = Some(Block::Threads),
+                "bible" => m.bible = Some(tidy(&unquote(value))).filter(|b| !b.is_empty()),
                 _ => {
                     extra = true;
                     m.extra.push(line.to_string());
@@ -230,6 +242,9 @@ pub fn to_yaml(m: &Manifest) -> String {
         for thread in &m.threads {
             out.push_str(&format!("  - {}\n", quote(thread)));
         }
+    }
+    if let Some(bible) = &m.bible {
+        out.push_str(&format!("bible: {}\n", quote(bible)));
     }
     for line in &m.extra {
         out.push_str(line);
@@ -361,6 +376,23 @@ fn order(nodes: &mut [DiskNode], index: &HashMap<&str, usize>) {
     }
 }
 
+/// The Project's documents: everything `walk` finds, less the story bible. Its notes are
+/// about the book rather than in it — not on the Corkboard, not in the word count, not in a
+/// compile — and the Binder is how all three decide what is in the book.
+fn documents(dir: &Path, bible: Option<&str>) -> Vec<DiskNode> {
+    fn prune(nodes: &mut Vec<DiskNode>, bible: &str) {
+        nodes.retain(|n| !(n.kind == EntryKind::Folder && n.rel == bible));
+        for node in nodes.iter_mut() {
+            prune(&mut node.children, bible);
+        }
+    }
+    let mut nodes = walk(dir, "", 0);
+    if let Some(bible) = bible {
+        prune(&mut nodes, bible);
+    }
+    nodes
+}
+
 /// Every note under `nodes`, project-relative, however deep.
 fn notes_in(nodes: &[DiskNode], out: &mut Vec<String>) {
     for node in nodes {
@@ -445,7 +477,7 @@ impl Folio {
     pub fn project(&self, rel: &str, facts: &HashMap<String, NoteCard>) -> Result<Project> {
         let dir = self.project_dir(rel)?;
         let m = self.manifest(rel)?;
-        let mut nodes = walk(&dir, "", 0);
+        let mut nodes = documents(&dir, m.bible.as_deref());
         let index: HashMap<&str, usize> = m
             .binder
             .iter()
@@ -464,7 +496,25 @@ impl Folio {
             deadline: m.deadline,
             binder,
             threads,
+            bible: m.bible.map(|b| format!("{rel}/{b}")),
         })
+    }
+
+    /// Gives the Project a story bible folder and returns it, Folio-relative. A Project that
+    /// already names one keeps it; the folder is created if it is not there.
+    pub fn add_bible(&self, rel: &str) -> Result<String> {
+        let mut m = self.manifest(rel)?;
+        let folder = match &m.bible {
+            Some(b) => b.clone(),
+            None => {
+                m.bible = Some(BIBLE_DIR.to_string());
+                self.write_manifest(rel, &m)?;
+                BIBLE_DIR.to_string()
+            }
+        };
+        let bible = format!("{rel}/{folder}");
+        fs::create_dir_all(self.resolve(&bible)?)?;
+        Ok(bible)
     }
 
     /// Turns a folder into a Project, creating the folder if it is not there yet.
@@ -544,7 +594,8 @@ impl Folio {
         let dir = self.project_dir(rel)?;
         let (from, to) = (from.trim(), to.trim());
         let mut notes = Vec::new();
-        notes_in(&walk(&dir, "", 0), &mut notes);
+        let bible = self.manifest(rel)?.bible;
+        notes_in(&documents(&dir, bible.as_deref()), &mut notes);
 
         let mut out = Vec::with_capacity(notes.len());
         for note_rel in notes {
@@ -651,6 +702,7 @@ mod tests {
             ],
             exclude: vec!["part one/02 The road.md".into()],
             threads: vec!["Main plot".into(), "The debt, and who pays".into()],
+            bible: None,
             extra: Vec::new(),
         }
     }
@@ -1064,6 +1116,55 @@ mod tests {
         assert_eq!(
             folio.manifest("The Salt Road").unwrap().threads,
             ["Main plot"]
+        );
+    }
+
+    #[test]
+    fn the_bible_line_round_trips_and_a_project_without_one_says_nothing() {
+        let m = parse(
+            "title: Book\nbinder:\n  - \"01.md\"\nbible: \"notes/bible\"\npresets:\n  - name: X\n",
+        );
+        assert_eq!(m.bible.as_deref(), Some("notes/bible"));
+        let written = to_yaml(&m);
+        assert!(written.contains("\nbible: \"notes/bible\"\npresets:\n"));
+        assert_eq!(parse(&written), m);
+        assert!(!to_yaml(&Manifest::default()).contains("bible"));
+        // A path that tries to leave the Project is no bible at all.
+        assert_eq!(parse("title: B\nbible: \"../elsewhere\"\n").bible, None);
+    }
+
+    #[test]
+    fn the_story_bible_is_not_in_the_binder_and_a_folder_merely_called_bible_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let folio = Folio::create(dir.path(), Some("T")).unwrap();
+        folio.create_project("Book", "Book").unwrap();
+        folio
+            .write_note("Book/01 Arrival.md", "One.\n", None)
+            .unwrap();
+        folio
+            .write_note("Book/bible/character/Anna.md", "# Anna\n", None)
+            .unwrap();
+        let facts = HashMap::new();
+
+        // Until the Project says so, `bible` is a part like any other.
+        let before = folio.project("Book", &facts).unwrap();
+        assert!(before.bible.is_none());
+        assert!(before
+            .binder
+            .iter()
+            .any(|i| i.rel == "bible/character/Anna.md"));
+
+        assert_eq!(folio.add_bible("Book").unwrap(), "Book/bible");
+        let after = folio.project("Book", &facts).unwrap();
+        assert_eq!(after.bible.as_deref(), Some("Book/bible"));
+        let rels: Vec<&str> = after.binder.iter().map(|i| i.rel.as_str()).collect();
+        assert_eq!(rels, vec!["01 Arrival.md"]);
+
+        // Asking again keeps the folder the manifest already names.
+        assert_eq!(folio.add_bible("Book").unwrap(), "Book/bible");
+        assert_eq!(
+            folio.manifest("Book").unwrap().bible.as_deref(),
+            Some("bible")
         );
     }
 }

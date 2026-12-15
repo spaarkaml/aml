@@ -1,0 +1,206 @@
+/* Appearances (WP-5.9): a table that is mostly empty space with dots in it, so the dots are
+   the only thing drawn with any weight. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-4);
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aml-space-2);
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  height: var(--aml-row);
+  padding: 0 var(--aml-space-3) 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  color: var(--aml-text-2);
+  box-shadow: var(--aml-shadow-1);
+  cursor: default;
+  transition:
+    background var(--aml-dur-1) var(--aml-ease),
+    color var(--aml-dur-1) var(--aml-ease);
+}
+
+.add:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.nameField {
+  height: var(--aml-row);
+  width: 22ch;
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  color: var(--aml-text);
+  box-shadow: var(--aml-shadow-1);
+}
+
+.empty {
+  margin: var(--aml-space-4) 0 0;
+  max-width: 62ch;
+  font-size: var(--aml-size-md);
+  line-height: 1.55;
+  color: var(--aml-text-3);
+}
+
+.empty code {
+  font-family: var(--aml-font-mono);
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-2);
+}
+
+.scroller {
+  overflow-x: auto;
+  border-radius: var(--aml-radius-lg);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+}
+
+.grid {
+  border-collapse: collapse;
+  font-size: var(--aml-size-md);
+}
+
+.grid th,
+.grid td {
+  padding: 0;
+  font-weight: var(--aml-weight-normal);
+  text-align: left;
+}
+
+/* The names stay put while the manuscript scrolls past them. */
+.corner,
+.who {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--aml-surface);
+}
+
+/* Wide enough to read which part of the book this is; the full name is the tooltip. */
+.column {
+  width: 11ch;
+  min-width: 11ch;
+  max-width: 11ch;
+  text-align: center;
+  border-bottom: 1px solid var(--aml-muted);
+}
+
+.columnButton {
+  display: block;
+  width: 100%;
+  height: var(--aml-row);
+  padding: 0 var(--aml-space-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  border: 0;
+  background: transparent;
+  color: var(--aml-text-3);
+  cursor: default;
+}
+
+.columnButton:hover:not(:disabled) {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.grid .type {
+  padding: var(--aml-space-3) var(--aml-space-3) var(--aml-space-1);
+  font-size: var(--aml-size-xs);
+  font-weight: var(--aml-weight-semi);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--aml-text-3);
+  position: sticky;
+  left: 0;
+}
+
+.grid .who {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 26ch;
+  max-width: 34ch;
+  height: calc(var(--aml-row) + var(--aml-space-3));
+  padding: 0 var(--aml-space-3) 0 var(--aml-space-2);
+  white-space: nowrap;
+}
+
+.name {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0 var(--aml-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: inherit;
+  font-weight: var(--aml-weight-medium);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-primary);
+  cursor: default;
+}
+
+.name:hover {
+  background: var(--aml-highlight);
+}
+
+.summary {
+  padding: 0 var(--aml-space-1);
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+}
+
+.grid .cell {
+  text-align: center;
+  vertical-align: middle;
+  border-left: 1px solid color-mix(in srgb, var(--aml-highlight) 60%, transparent);
+}
+
+.grid tbody tr:hover .cell,
+.grid tbody tr:hover .who {
+  background: color-mix(in srgb, var(--aml-highlight) 45%, var(--aml-surface));
+}
+
+/* Heavier the more often: three sizes is as much as a glance can tell apart. */
+.dot {
+  display: inline-block;
+  border-radius: var(--aml-radius-pill);
+  background: var(--aml-primary);
+  vertical-align: middle;
+}
+
+.dot[data-weight="1"] {
+  width: 6px;
+  height: 6px;
+  opacity: 0.55;
+}
+
+.dot[data-weight="2"] {
+  width: 9px;
+  height: 9px;
+  opacity: 0.8;
+}
+
+.dot[data-weight="3"] {
+  width: 12px;
+  height: 12px;
+}

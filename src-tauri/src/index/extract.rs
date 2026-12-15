@@ -52,12 +52,14 @@ fn unquote(s: &str) -> String {
     t.trim().to_string()
 }
 
+/// The items of `[a, "b, c"]`. Split by the same quote-aware reader the note writers use
+/// (`front_matter::split_flow`): a comma inside quotes belongs to its item, and the index
+/// must read a list the way the code that wrote it does.
 fn flow_list(value: &str) -> Option<Vec<String>> {
     let inner = value.strip_prefix('[')?.strip_suffix(']')?;
     Some(
-        inner
-            .split(',')
-            .map(unquote)
+        crate::front_matter::split_flow(inner)
+            .into_iter()
             .filter(|a| !a.is_empty())
             .collect(),
     )
@@ -384,6 +386,23 @@ mod tests {
             .contains(&("status".to_string(), "drafting".to_string())));
         assert_eq!(f.tags, vec![("tag".to_string(), 15)]);
         assert!(f.body.starts_with("\n# Influence networks"));
+    }
+
+    #[test]
+    fn a_comma_inside_quotes_belongs_to_its_item() {
+        let f = extract(
+            "---\nthreads: [Main plot, \"The debt, and who pays\", 'Rose''s']\n---\nBody\n",
+        );
+        let threads: Vec<&str> = f
+            .props
+            .iter()
+            .filter(|(k, _)| k == "threads")
+            .map(|(_, v)| v.as_str())
+            .collect();
+        assert_eq!(
+            threads,
+            vec!["Main plot", "The debt, and who pays", "Rose's"]
+        );
     }
 
     #[test]

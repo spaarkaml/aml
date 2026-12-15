@@ -42,6 +42,7 @@ function project(binder: BinderItem[], threads: string[] = []): Project {
     deadline: null,
     binder,
     threads,
+    bible: null,
   };
 }
 

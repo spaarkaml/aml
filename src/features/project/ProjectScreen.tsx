@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/app/icons";
 import { useEditorStore } from "@/features/editor/store";
+import { AppearancesScreen } from "./AppearancesScreen";
 import { Corkboard } from "./Corkboard";
 import { Dashboard } from "./Dashboard";
 import styles from "./ProjectScreen.module.css";
@@ -11,6 +12,7 @@ const TABS: Array<{ id: Exclude<Screen, null>; label: string }> = [
   { id: "dashboard", label: "Dashboard" },
   { id: "corkboard", label: "Corkboard" },
   { id: "threads", label: "Threads" },
+  { id: "appearances", label: "Appearances" },
 ];
 
 /**
@@ -45,7 +47,8 @@ export function ProjectScreen() {
           {project.title}
         </h1>
         <div className={styles.tabs}>
-          {TABS.map((t) => (
+          {/* Appearances is the story bible's screen: a Project without one has no such tab. */}
+          {TABS.filter((t) => t.id !== "appearances" || project.bible).map((t) => (
             <button
               key={t.id}
               type="button"
@@ -72,8 +75,10 @@ export function ProjectScreen() {
         <Dashboard />
       ) : screen === "corkboard" ? (
         <Corkboard />
-      ) : (
+      ) : screen === "threads" ? (
         <ThreadsScreen />
+      ) : (
+        <AppearancesScreen />
       )}
     </div>
   );

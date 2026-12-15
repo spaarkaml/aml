@@ -3,7 +3,8 @@
 
 use tauri::State;
 
-use crate::folio::{Folio, FolioError, Result};
+use crate::bible::Appearances;
+use crate::folio::{EntryKind, Folio, FolioError, Result};
 use crate::project::{
     project_of, tidy_threads, Project, ProjectInfo, LABEL_KEY, STATUS_KEY, SYNOPSIS_KEY,
 };
@@ -228,4 +229,48 @@ pub fn project_thread_rename(
 #[specta::specta]
 pub fn project_of_note(state: State<AppState>, path: String) -> Result<Option<String>> {
     with_folio(&state, |folio| Ok(project_of(&folio.projects()?, &path)))
+}
+
+/// Gives the Project a story bible (WP-5.9): a folder the manifest names, the four starting
+/// Templates, an icon for each of their Types and a View of each. Every step leaves alone
+/// what is already there, so asking twice changes nothing the second time.
+#[tauri::command]
+#[specta::specta]
+pub fn project_bible_create(state: State<AppState>, path: String) -> Result<Project> {
+    let counts = state
+        .index
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().and_then(|i| i.type_counts().ok()))
+        .unwrap_or_default();
+    with_folio(&state, |folio| {
+        let bible = folio.add_bible(&path)?;
+        folio.seed_bible(&bible, &counts)
+    })?;
+    read(&state, &path)
+}
+
+/// Where the story bible's notes turn up in the manuscript: for each, the documents whose
+/// text names it and how often. Read from the files every time — nothing about an
+/// appearance is recorded anywhere, so none of it can be out of date.
+#[tauri::command]
+#[specta::specta]
+pub fn project_appearances(state: State<AppState>, path: String) -> Result<Appearances> {
+    let project = read(&state, &path)?;
+    let Some(bible) = project.bible.as_deref() else {
+        return Ok(Appearances { rows: Vec::new() });
+    };
+    let notes = state
+        .index
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().and_then(|i| i.bible_notes(bible).ok()))
+        .unwrap_or_default();
+    let documents: Vec<String> = project
+        .binder
+        .iter()
+        .filter(|i| i.kind == EntryKind::Note)
+        .map(|i| i.path.clone())
+        .collect();
+    with_folio(&state, |folio| Ok(folio.appearances(&notes, &documents)))
 }

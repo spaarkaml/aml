@@ -167,6 +167,8 @@ Roughly 80–95 AI sessions. Stages 2 and 3 can overlap; 6 and 7 can overlap.
 | 5.6 | Research panel: `research/` browser; PDF viewer with page-referenced quote copy (Q20); images; web clip |
 | 5.7 | Split view and Layouts: pin any panel, save/switch named Layouts, per device |
 | 5.8 | Project dashboard — *done 2026-09-12* |
+| 5.9 | ~~**The story bible**: characters, places, factions and items as Types beside the manuscript, kept out of the Binder; **Appearances** read from the manuscript's own text by name and alias, as a grid of bible notes against chapters~~ **done 2026-12-15, by request** |
+| 5.10 | ~~**Plot threads**: a `threads:` list on a document, lane order in the manifest, and a Threads screen — lanes by thread, columns by part, with presence and longest gap per thread~~ **done 2026-12-15, by request** |
 
 ### Quality Gate 5
 - [ ] Recreate a real manuscript as a Project; reorder in Corkboard → Binder/file order agree; Outliner totals match
@@ -208,6 +210,7 @@ Roughly 80–95 AI sessions. Stages 2 and 3 can overlap; 6 and 7 can overlap.
 | 7.3 | ~~Link graph: local and Folio-wide, clustered by Bounding~~ **done 2026-09-12** (pulled forward), redrawn as a map 2026-09-14, and on the Overview beside Recent since 2026-09-20. ⌘⇧G for the Folio, a Context-panel section for the open note; `docs/qa/stage-7.md` |
 | 7.4 | Grammar via LanguageTool on the NAS (Docker), AU English — if Q21 = yes |
 | 7.5 | Template scripting — only if wanted |
+| 7.6 | ~~**Views**: a saved query shown as a table over front matter — columns from the properties the matches carry, sort, cell edits written to the note; stored one file per View in `.aml/views/`~~ **done 2026-12-15, by request**. A one-line addition to ADR-004 is proposed in the spec and waits on Bryce |
 
 Removed from v1 by your answers: real-time or review collaboration (Q2 = single author), Scrivener importer (Q5 = none to import). Both are in `BACKLOG.md`.
 

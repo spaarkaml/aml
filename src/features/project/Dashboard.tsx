@@ -155,6 +155,25 @@ export function Dashboard() {
         >
           Open the first document
         </button>
+        {/* Nothing is seeded: a Project has a story bible only once it is asked for (WP-5.9). */}
+        {project.bible ? (
+          <button
+            type="button"
+            onClick={() => show("appearances")}
+            data-testid="dashboard-appearances"
+          >
+            Appearances
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void useProjectStore.getState().addBible()}
+            title="Characters, places, factions and items as notes beside the manuscript, and where each turns up in it"
+            data-testid="bible-add"
+          >
+            Add a Story Bible
+          </button>
+        )}
       </div>
     </div>
   );

@@ -84,7 +84,7 @@ ADR is contradicted; a one-line addition to that list is **proposed for Bryce's 
   several values is read-only and says to edit it in the note.
 - **A sensible start.** A new View whose query is exactly `type:<id>` starts with that type's
   own fields as its columns — the keys its template carries (WP-3.3).
-- **Where Views are found.** A *Views* row on the Overview; *New View…* and one *Open View*
+- **Where Views are found.** A *Views* section on the Overview; *New View…* and one *Open View*
   command per View in the palette; *Save as View* beside the query in the Search panel.
 - **Empty and error states.** No query: "Type a query to choose the notes". No matches: the
   query and "matches no notes". A parse error: the parser's own message.
@@ -99,13 +99,13 @@ ADR is contradicted; a one-line addition to that list is **proposed for Bryce's 
 **Dependencies:** none added.
 
 ## Acceptance criteria
-- [ ] A View file round-trips: written, read back, equal — including a name with quotes and a
+- [x] A View file round-trips: written, read back, equal — including a name with quotes and a
       query with a quoted phrase.
-- [ ] `view_rows` returns the notes the query matches with the asked-for cells, sorted, and
+- [x] `view_rows` returns the notes the query matches with the asked-for cells, sorted, and
       reports the property keys found.
-- [ ] Numeric columns sort numerically, not as text.
-- [ ] A cell edit lands in the note's front matter and nowhere else in the file.
-- [ ] E2E: save a search as a View, add a column, sort by it, edit a cell, and find the View
+- [x] Numeric columns sort numerically, not as text.
+- [x] A cell edit lands in the note's front matter and nowhere else in the file.
+- [x] E2E: save a search as a View, add a column, sort by it, edit a cell, and find the View
       again from the Overview after a reload.
 - [ ] **Gate 7:** `docs/qa/stage-7.md` §21–§23.
 

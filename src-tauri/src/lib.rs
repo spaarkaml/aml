@@ -1,6 +1,7 @@
 //! AML core. Rust owns all file-system, indexing and sidecar work; the webview
 //! only talks to it through the commands collected here (ADR-001).
 
+mod bible;
 mod boundings;
 mod commands;
 mod config;
@@ -87,6 +88,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::project::project_note_threads,
             commands::project::project_thread_rename,
             commands::project::project_of_note,
+            commands::project::project_bible_create,
+            commands::project::project_appearances,
             commands::config::appearance_read,
             commands::config::appearance_write,
             commands::config::preferences_read,

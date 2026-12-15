@@ -99,14 +99,31 @@ is and need no storage.
 
 **Dependencies:** none added.
 
+## As built
+- **A name with a comma is written one item per line.** `set_list` writes the flow form
+  (`threads: [Main plot, Romance]`) and falls back to a block list when any item holds a
+  comma. The index's own reader (`index/extract.rs::flow_list`) used to split on every comma,
+  quoted or not; it now shares the quote-aware splitter the writers use, so a hand-typed
+  `threads: [a, "b, c"]` is read as two threads either way.
+- `front_matter::get_list` was added beside `set_list`: renaming a thread reads the files,
+  not the index.
+- The component is `ThreadsScreen.tsx`: `Threads.tsx` beside `threads.ts` differs only by
+  case, which macOS and Windows cannot tell apart.
+- **The longest gap runs from a thread's first card to the end of the book.** Columns before
+  it begins are not a gap; columns after its last card are.
+- An empty part is still a column. The *No thread* lane is always shown. Removing a thread
+  that documents are on asks first.
+- A card's tick menu is a small local menu, because the shared one has no checked state.
+- The Binder's toolbar gains a **Threads** button, and the palette *Project: Threads*.
+
 ## Acceptance criteria
-- [ ] `threads: [a, "b, c"]` round-trips through `set_list` and `extract`.
-- [ ] The manifest's `threads:` block round-trips and unknown blocks are still kept verbatim.
-- [ ] `Project.threads` is the manifest order followed by unlisted threads in use.
-- [ ] Renaming a thread rewrites every document that carries it and the manifest; removing
+- [x] `threads: [a, "b, c"]` round-trips through `set_list` and `extract`.
+- [x] The manifest's `threads:` block round-trips and unknown blocks are still kept verbatim.
+- [x] `Project.threads` is the manifest order followed by unlisted threads in use.
+- [x] Renaming a thread rewrites every document that carries it and the manifest; removing
       one takes it off both.
-- [ ] `threadStats` counts presence and the longest gap by column.
-- [ ] E2E: add a thread, put two documents on it, drag one to another thread, rename the
+- [x] `threadStats` counts presence and the longest gap by column.
+- [x] E2E: add a thread, put two documents on it, drag one to another thread, rename the
       thread, and read the result back from the files.
 - [ ] **Gate 5:** `docs/qa/stage-5.md` (new rows).
 

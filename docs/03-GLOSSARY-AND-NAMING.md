@@ -35,6 +35,11 @@ Decided 2026-09-09 (ADR-011). Rejected alternatives were Study, Library, Atelier
 | **Card** | A Binder item shown on the Corkboard (title + synopsis) | index card |
 | **Corkboard** | Card grid view of a Binder level | board |
 | **Outliner** | Table view of a Binder with metadata columns | grid |
+| **View** | A saved query shown as a table: one row per Note, one column per property (`.aml/views/`) | database, base, smart folder, saved search |
+| **Thread** | A plot thread: a strand of a story that Notes in a Project advance, named in their `threads:` | plotline, storyline, arc |
+| **Lane** | A Thread's row on the Threads screen | swimlane, track |
+| **Story bible** | The Notes about a story's world — characters, places, factions, items — in a Project's `bible/` folder | codex, wiki, world bible |
+| **Appearances** | Where each Story-bible Note is named in the manuscript, read from its text | mentions (reserved for unlinked mentions), tracking |
 | **Stitch** *(Scrivenings)* | Multiple Notes shown as one continuous editable stream | scrivenings, composite |
 | **Snapshot** | A full copy of a Note at a point in time (auto every 30 min, or labelled) | version, revision |
 | **History** | The list of a Note's Snapshots | versions |
@@ -63,6 +68,7 @@ Decided 2026-09-09 (ADR-011). Rejected alternatives were Study, Library, Atelier
   .aml/                 app data that lives with the Folio (config, snapshots, dictionary, boundings)
     snapshots/          Snapshot copies, mirrors the note tree
     boundings.yaml
+    views/              one small file per View
     config.yaml         includes appearance: (colours, fonts, mode)
     dictionary.txt
   .stignore             Syncthing ignore file (OS junk, temp files); nothing derived lives in the Folio
@@ -72,5 +78,6 @@ Decided 2026-09-09 (ADR-011). Rejected alternatives were Study, Library, Atelier
     project.aml.yaml
     assets/             images for this project
     research/           PDFs, images, clips
+    bible/              the Story bible, when the manifest names it (`bible:`); not in the Binder
     *.md
 ```
