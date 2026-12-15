@@ -107,6 +107,145 @@ pub fn get_key(text: &str, key: &str) -> String {
         .unwrap_or_default()
 }
 
+/// The key's line and every line that continues it, as a range of `lines`. A block list may
+/// sit under its key without indentation, which YAML allows and people write.
+fn span(lines: &[String], key: &str) -> Option<std::ops::Range<usize>> {
+    let at = lines.iter().position(|l| is_key_line(l, key))?;
+    let bare = lines[at]
+        .split_once(':')
+        .is_some_and(|(_, v)| v.trim().is_empty());
+    let more = lines[at + 1..]
+        .iter()
+        .take_while(|l| {
+            l.starts_with(char::is_whitespace) || (bare && (l.starts_with("- ") || *l == "-"))
+        })
+        .count();
+    Some(at..at + 1 + more)
+}
+
+/// One item of a list, quoted only when YAML would otherwise misread it.
+///
+/// The index reads an item back by taking its quotes off and nothing more — it does not
+/// undo escapes — so the quote that needs no escaping is the one chosen: single quotes
+/// unless the item has an apostrophe in it. Only an item that must be quoted *and* holds
+/// both kinds of quote is escaped, and that one the index will show with its backslashes.
+fn item(value: &str) -> String {
+    if !needs_quoting(value) && !value.contains([',', '[', ']', '{', '}']) {
+        value.to_string()
+    } else if !value.contains('\'') {
+        format!("'{value}'")
+    } else {
+        format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+}
+
+/// Sets `key` to a list of values, as `key: [a, b]`: an empty list removes the key, and a
+/// key that is not there yet is appended. Like `set_keys` it touches that key and nothing
+/// else. Returns the whole note text.
+///
+/// A list with a comma inside one of its items is written one item per line instead. The
+/// flow form would be valid YAML with the item quoted, but the index splits a flow list at
+/// every comma, quoted or not, and what is written here has to come back from the index as
+/// it went in.
+pub fn set_list(text: &str, key: &str, values: &[String]) -> String {
+    let items: Vec<String> = values
+        .iter()
+        .map(|v| v.replace(['\r', '\n'], " ").trim().to_string())
+        .filter(|v| !v.is_empty())
+        .collect();
+    let (front, body) = match split(text) {
+        Some(parts) => parts,
+        None if items.is_empty() => return text.to_string(),
+        None => ("", text),
+    };
+
+    let mut written: Vec<String> = Vec::new();
+    if items.iter().any(|i| i.contains(',')) {
+        written.push(format!("{key}:"));
+        written.extend(items.iter().map(|i| format!("  - {}", item(i))));
+    } else if !items.is_empty() {
+        let list: Vec<String> = items.iter().map(|i| item(i)).collect();
+        written.push(format!("{key}: [{}]", list.join(", ")));
+    }
+
+    let mut lines: Vec<String> = front.lines().map(str::to_string).collect();
+    match span(&lines, key) {
+        Some(range) => {
+            lines.splice(range, written);
+        }
+        None => lines.extend(written),
+    }
+
+    if lines.is_empty() {
+        return body.to_string();
+    }
+    format!("---\n{}\n---\n{}", lines.join("\n"), body)
+}
+
+/// Reads one top-level key as a list: a flow list, a block list, or a single value, which
+/// is a list of one. Empty when it is not set.
+pub fn get_list(text: &str, key: &str) -> Vec<String> {
+    let Some((front, _)) = split(text) else {
+        return Vec::new();
+    };
+    let lines: Vec<String> = front.lines().map(str::to_string).collect();
+    let Some(range) = span(&lines, key) else {
+        return Vec::new();
+    };
+    let value = lines[range.start]
+        .split_once(':')
+        .map(|(_, v)| v.trim())
+        .unwrap_or_default();
+    let items: Vec<String> = if value.is_empty() {
+        lines[range.start + 1..range.end]
+            .iter()
+            .filter_map(|l| l.trim().strip_prefix("- "))
+            .map(unquote)
+            .collect()
+    } else if let Some(inner) = value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
+        split_flow(inner)
+    } else {
+        vec![unquote(value)]
+    };
+    items.into_iter().filter(|i| !i.is_empty()).collect()
+}
+
+/// The items of a flow list. A comma inside quotes belongs to its item, and a quote only
+/// opens an item at its start — anywhere else it is an ordinary character.
+fn split_flow(inner: &str) -> Vec<String> {
+    let mut items = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        match quote {
+            Some('"') if c == '\\' => {
+                current.push(c);
+                current.extend(chars.next());
+            }
+            Some('\'') if c == '\'' && chars.peek() == Some(&'\'') => {
+                current.push_str("''");
+                chars.next();
+            }
+            Some(q) => {
+                current.push(c);
+                if c == q {
+                    quote = None;
+                }
+            }
+            None if c == ',' => items.push(unquote(&std::mem::take(&mut current))),
+            None => {
+                if (c == '"' || c == '\'') && current.trim().is_empty() {
+                    quote = Some(c);
+                }
+                current.push(c);
+            }
+        }
+    }
+    items.push(unquote(&current));
+    items
+}
+
 /// Strips matching quotes and the escapes AML writes.
 pub fn unquote(raw: &str) -> String {
     let t = raw.trim();
@@ -209,5 +348,103 @@ mod tests {
         assert_eq!(get_key(note, "b"), "it's");
         assert_eq!(get_key(note, "c"), "bare");
         assert_eq!(get_key(note, "d"), "");
+    }
+
+    fn names(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// What the index makes of a note's `key`, which is what the Threads screen will show.
+    fn indexed(text: &str, key: &str) -> Vec<String> {
+        crate::index::extract::extract(text)
+            .props
+            .into_iter()
+            .filter(|(k, _)| k == key)
+            .map(|(_, v)| v)
+            .collect()
+    }
+
+    #[test]
+    fn writes_a_flow_list_and_touches_no_other_line() {
+        let note = "---\ntype: scene\n# why\nstatus: drafting\n---\n\n# Arrival\n";
+        let out = set_list(note, "threads", &names(&["Main plot", "Romance"]));
+        assert_eq!(
+            out,
+            "---\ntype: scene\n# why\nstatus: drafting\nthreads: [Main plot, Romance]\n---\n\n# Arrival\n"
+        );
+        // In place the second time, and an empty list takes the key away again.
+        let again = set_list(&out, "threads", &names(&["Romance"]));
+        assert!(again.contains("\nthreads: [Romance]\n---\n"));
+        assert_eq!(set_list(&again, "threads", &[]), note);
+        // A note with no front matter gets one only when there is something to put in it.
+        assert_eq!(set_list("Body\n", "threads", &[]), "Body\n");
+        assert_eq!(
+            set_list("Body\n", "threads", &names(&["  Mystery  ", ""])),
+            "---\nthreads: [Mystery]\n---\nBody\n"
+        );
+    }
+
+    #[test]
+    fn a_list_comes_back_from_the_index_as_it_went_in() {
+        // A comma, a quote, a bracket, a colon, an apostrophe: the names people give things.
+        let awkward = names(&[
+            "a",
+            "b, c",
+            "say \"when\"",
+            "\"Stop\" she said",
+            "[draft] plot",
+            "Anna's secret",
+            "Act 2: the fall",
+            "no",
+            "it's here, at last",
+        ]);
+        let note = set_list("Body\n", "threads", &awkward);
+        assert_eq!(get_list(&note, "threads"), awkward);
+        assert_eq!(indexed(&note, "threads"), awkward);
+        assert!(note.ends_with("---\nBody\n"));
+
+        // The one name the index cannot be given cleanly: it must be quoted and holds both
+        // kinds of quote, so one of them is escaped. The file is still right.
+        let both = names(&["\"Who's there?\""]);
+        let note = set_list("Body\n", "threads", &both);
+        assert_eq!(
+            note,
+            "---\nthreads: [\"\\\"Who's there?\\\"\"]\n---\nBody\n"
+        );
+        assert_eq!(get_list(&note, "threads"), both);
+
+        // Without a comma among them the list stays on its one line.
+        let plain = names(&["a", "[draft] plot", "Anna's secret", "Act 2: the fall"]);
+        let note = set_list("Body\n", "threads", &plain);
+        assert_eq!(
+            note,
+            "---\nthreads: [a, '[draft] plot', Anna's secret, 'Act 2: the fall']\n---\nBody\n"
+        );
+        assert_eq!(get_list(&note, "threads"), plain);
+        assert_eq!(indexed(&note, "threads"), plain);
+    }
+
+    #[test]
+    fn reads_a_list_however_it_was_written() {
+        // The flow list someone typed by hand, with a comma inside its quotes.
+        let flow = "---\nthreads: [a, \"b, c\", 'it''s']\n---\n";
+        assert_eq!(get_list(flow, "threads"), ["a", "b, c", "it's"]);
+        let block = "---\nthreads:\n  - Main plot\n  - \"Romance\"\ntype: scene\n---\n";
+        assert_eq!(get_list(block, "threads"), ["Main plot", "Romance"]);
+        let flush = "---\nthreads:\n- Main plot\n- Romance\ntype: scene\n---\n";
+        assert_eq!(get_list(flush, "threads"), ["Main plot", "Romance"]);
+        assert_eq!(
+            get_list("---\nthreads: Mystery\n---\n", "threads"),
+            ["Mystery"]
+        );
+        assert!(get_list("---\ntype: scene\n---\n", "threads").is_empty());
+        assert!(get_list("No front matter\n", "threads").is_empty());
+
+        // Rewriting a block list replaces all of it, indented or not, and nothing after it.
+        assert_eq!(
+            set_list(block, "threads", &names(&["Romance"])),
+            "---\nthreads: [Romance]\ntype: scene\n---\n"
+        );
+        assert_eq!(set_list(flush, "threads", &[]), "---\ntype: scene\n---\n");
     }
 }

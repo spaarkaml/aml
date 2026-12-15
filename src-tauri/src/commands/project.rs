@@ -1,9 +1,12 @@
-//! Project commands (WP-5.1): the manifest, the Binder and the cards on it.
+//! Project commands (WP-5.1): the manifest, the Binder and the cards on it — and the plot
+//! threads those cards are on (WP-5.10).
 
 use tauri::State;
 
 use crate::folio::{Folio, FolioError, Result};
-use crate::project::{project_of, Project, ProjectInfo, LABEL_KEY, STATUS_KEY, SYNOPSIS_KEY};
+use crate::project::{
+    project_of, tidy_threads, Project, ProjectInfo, LABEL_KEY, STATUS_KEY, SYNOPSIS_KEY,
+};
 use crate::state::AppState;
 
 fn with_folio<T>(state: &State<AppState>, f: impl FnOnce(&Folio) -> Result<T>) -> Result<T> {
@@ -18,12 +21,27 @@ fn with_folio<T>(state: &State<AppState>, f: impl FnOnce(&Folio) -> Result<T>) -
 /// A Folio whose index is still building shows zeroes rather than failing: the Binder's
 /// order and structure come from the files, which are always there.
 fn read(state: &State<AppState>, path: &str) -> Result<Project> {
-    let facts = state
+    read_over(state, path, Vec::new())
+}
+
+/// [`read`], with the threads just written to some notes laid over what the index says of
+/// them. The index has not seen those writes yet, and the lanes are worked out from every
+/// document's threads, so the overlay goes onto the index's facts before the Project is
+/// built from them rather than onto the rows afterwards.
+fn read_over(
+    state: &State<AppState>,
+    path: &str,
+    written: Vec<(String, Vec<String>)>,
+) -> Result<Project> {
+    let mut facts = state
         .index
         .lock()
         .ok()
         .and_then(|g| g.as_ref().and_then(|i| i.cards_under(path).ok()))
         .unwrap_or_default();
+    for (note, threads) in written {
+        facts.entry(note).or_default().threads = threads;
+    }
     with_folio(state, |folio| folio.project(path, &facts))
 }
 
@@ -157,6 +175,52 @@ pub fn project_card_write(
         item.status = written.2.clone();
     }
     Ok(project)
+}
+
+/// Sets the order of the plot threads' lanes: `threads` is every lane, top to bottom. A
+/// thread left out loses its place and nothing else — while a document is on it, it still
+/// has a lane, after the listed ones.
+#[tauri::command]
+#[specta::specta]
+pub fn project_threads_write(
+    state: State<AppState>,
+    path: String,
+    threads: Vec<String>,
+) -> Result<Project> {
+    with_folio(&state, |folio| {
+        folio.edit_manifest(&path, |m| m.threads = tidy_threads(&threads))
+    })?;
+    read(&state, &path)
+}
+
+/// Writes the plot threads one document is on into the note's own front matter, as a
+/// card's synopsis is (ADR-004). `threads` is the whole list; an empty one takes the
+/// document off every thread and the key out of the note.
+#[tauri::command]
+#[specta::specta]
+pub fn project_note_threads(
+    state: State<AppState>,
+    path: String,
+    note: String,
+    threads: Vec<String>,
+) -> Result<Project> {
+    let written = with_folio(&state, |folio| folio.write_threads(&note, &threads))?;
+    read_over(&state, &path, vec![(note, written)])
+}
+
+/// Renames a plot thread in the manifest and in every document under the Project that is
+/// on it. Renaming onto a thread that already exists merges the two, and an empty `to`
+/// removes the thread from both.
+#[tauri::command]
+#[specta::specta]
+pub fn project_thread_rename(
+    state: State<AppState>,
+    path: String,
+    from: String,
+    to: String,
+) -> Result<Project> {
+    let written = with_folio(&state, |folio| folio.rename_thread(&path, &from, &to))?;
+    read_over(&state, &path, written)
 }
 
 /// The Project folder a note belongs to, or null — the innermost one when they nest.

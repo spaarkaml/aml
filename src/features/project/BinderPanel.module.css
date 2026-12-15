@@ -48,13 +48,16 @@
   background: var(--aml-highlight);
 }
 
+/* Two rows of two: what you add to the book, then the screens that show it whole. */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--aml-space-1);
 }
 
 .toolbar button {
-  flex: 1 1 auto;
+  flex: 1 1 40%;
+  white-space: nowrap;
   height: var(--aml-row-sm);
   font: inherit;
   font-size: var(--aml-size-xs);

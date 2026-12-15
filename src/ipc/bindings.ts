@@ -121,6 +121,24 @@ export const commands = {
 	 *  empty one is removed from the note.
 	 */
 	projectCardWrite: (path: string, note: string, synopsis: string | null, label: string | null, status: string | null) => typedError<Project, FolioError>(__TAURI_INVOKE("project_card_write", { path, note, synopsis, label, status })),
+	/**
+	 *  Sets the order of the plot threads' lanes: `threads` is every lane, top to bottom. A
+	 *  thread left out loses its place and nothing else — while a document is on it, it still
+	 *  has a lane, after the listed ones.
+	 */
+	projectThreadsWrite: (path: string, threads: string[]) => typedError<Project, FolioError>(__TAURI_INVOKE("project_threads_write", { path, threads })),
+	/**
+	 *  Writes the plot threads one document is on into the note's own front matter, as a
+	 *  card's synopsis is (ADR-004). `threads` is the whole list; an empty one takes the
+	 *  document off every thread and the key out of the note.
+	 */
+	projectNoteThreads: (path: string, note: string, threads: string[]) => typedError<Project, FolioError>(__TAURI_INVOKE("project_note_threads", { path, note, threads })),
+	/**
+	 *  Renames a plot thread in the manifest and in every document under the Project that is
+	 *  on it. Renaming onto a thread that already exists merges the two, and an empty `to`
+	 *  removes the thread from both.
+	 */
+	projectThreadRename: (path: string, from: string, to: string) => typedError<Project, FolioError>(__TAURI_INVOKE("project_thread_rename", { path, from, to })),
 	/**  The Project folder a note belongs to, or null — the innermost one when they nest. */
 	projectOfNote: (path: string) => typedError<string | null, FolioError>(__TAURI_INVOKE("project_of_note", { path })),
 	/**  The Folio's appearance settings, or all-absent when it has none of its own. */
@@ -295,6 +313,8 @@ export type BinderItem = {
 	synopsis: string,
 	label: string,
 	status: string,
+	/**  The plot threads this document is on, in the order its front matter names them. */
+	threads: string[],
 };
 
 export type Bounding = {
@@ -543,6 +563,11 @@ export type Project = {
 	target: number | null,
 	deadline: string | null,
 	binder: BinderItem[],
+	/**
+	 *  Every plot thread, in lane order: the manifest's, then the ones documents are on that
+	 *  it has never listed, alphabetically.
+	 */
+	threads: string[],
 };
 
 /**  A Project folder as the Overview lists it, without reading its manifest. */

@@ -25,6 +25,7 @@ function item(rel: string, patch: Partial<BinderItem> = {}): BinderItem {
     synopsis: "",
     label: "",
     status: "",
+    threads: [],
     ...patch,
   };
 }
@@ -37,6 +38,7 @@ function project(binder: BinderItem[]): Project {
     target: null,
     deadline: null,
     binder,
+    threads: [],
   };
 }
 

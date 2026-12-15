@@ -5,15 +5,17 @@ import { Corkboard } from "./Corkboard";
 import { Dashboard } from "./Dashboard";
 import styles from "./ProjectScreen.module.css";
 import { type ProjectScreen as Screen, useProjectStore } from "./store";
+import { ThreadsScreen } from "./ThreadsScreen";
 
 const TABS: Array<{ id: Exclude<Screen, null>; label: string }> = [
   { id: "dashboard", label: "Dashboard" },
   { id: "corkboard", label: "Corkboard" },
+  { id: "threads", label: "Threads" },
 ];
 
 /**
- * The Project in the page: its dashboard (WP-5.8) and its Corkboard (WP-5.3), with the
- * Binder still in the Browser beside them. It takes the page rather than a dialog because
+ * The Project in the page: its dashboard (WP-5.8), its Corkboard (WP-5.3) and its plot
+ * threads (WP-5.10), with the Binder still in the Browser beside them. It takes the page rather than a dialog because
  * the board wants every pixel of width it can get, and because it is a place you work.
  */
 export function ProjectScreen() {
@@ -66,7 +68,13 @@ export function ProjectScreen() {
           <Icon name="close" size={14} />
         </button>
       </header>
-      {screen === "dashboard" ? <Dashboard /> : <Corkboard />}
+      {screen === "dashboard" ? (
+        <Dashboard />
+      ) : screen === "corkboard" ? (
+        <Corkboard />
+      ) : (
+        <ThreadsScreen />
+      )}
     </div>
   );
 }

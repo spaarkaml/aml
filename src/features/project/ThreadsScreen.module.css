@@ -1,0 +1,304 @@
+.threads {
+  --lane-head: 208px;
+  --column: 176px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-4);
+  min-width: 0;
+}
+
+.empty,
+.hint {
+  margin: 0;
+  font-size: var(--aml-size-md);
+  color: var(--aml-text-3);
+}
+
+.hint {
+  max-width: 60ch;
+  color: var(--aml-text-2);
+}
+
+/* The lanes scroll sideways on their own, so the Project's title and tabs stay put above a
+   book that is forty columns wide. */
+.scroll {
+  overflow-x: auto;
+  padding-bottom: var(--aml-space-2);
+}
+
+/* A table because it is one: threads down, the Binder's top level across. The columns are
+   fixed and equal, so a lane reads as a line and a gap is the same width as a card. */
+.table {
+  table-layout: fixed;
+  width: max(100%, calc(var(--lane-head) + var(--columns, 1) * var(--column)));
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.laneCol {
+  width: var(--lane-head);
+}
+
+.corner,
+.column {
+  padding: 0 var(--aml-space-15) var(--aml-space-2);
+  font-size: var(--aml-size-xs);
+  font-weight: var(--aml-weight-semi);
+  text-align: left;
+  color: var(--aml-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.column {
+  color: var(--aml-text-2);
+}
+
+/* The lane names stay in view while the book scrolls past them. */
+.corner,
+.laneHead {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--aml-bg);
+}
+
+.laneHead,
+.cell {
+  padding: var(--aml-space-2) var(--aml-space-15);
+  vertical-align: middle;
+  border-top: 1px solid color-mix(in srgb, var(--aml-muted) 45%, transparent);
+}
+
+.laneHead {
+  padding-left: 0;
+  font-weight: var(--aml-weight-normal);
+  text-align: left;
+}
+
+.lane[data-over] .laneHead,
+.lane[data-over] .cell {
+  background: var(--aml-highlight);
+}
+
+.laneTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-15);
+  min-width: 0;
+}
+
+.laneDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--aml-radius-pill);
+  background: var(--lane-tint, var(--aml-muted));
+}
+
+.laneName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--aml-size-md);
+  font-weight: var(--aml-weight-semi);
+  color: var(--aml-text);
+}
+
+.stats {
+  display: block;
+  margin-top: var(--aml-space-05);
+  padding-left: calc(8px + var(--aml-space-15));
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text-3);
+  cursor: default;
+}
+
+.more:hover,
+.more:focus-visible {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+/* Where a thread is not: a faint rule in the lane's own colour, so the eye follows the
+   thread across the gap and sees how long the gap is. */
+.gap {
+  display: block;
+  height: 1px;
+  background: color-mix(in srgb, var(--lane-tint, var(--aml-muted)) 40%, transparent);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-15);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Smaller than a Corkboard card on purpose: here a card is a mark on a line, and its name
+   and one line of synopsis are enough to say which mark. */
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--aml-space-05);
+  padding: var(--aml-space-15) var(--aml-space-1) var(--aml-space-15) var(--aml-space-2);
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  box-shadow:
+    inset 3px 0 0 0 var(--lane-tint, var(--aml-muted)),
+    var(--aml-shadow-1);
+  transition: box-shadow var(--aml-dur-1) var(--aml-ease);
+}
+
+.card:hover {
+  box-shadow:
+    inset 3px 0 0 0 var(--lane-tint, var(--aml-muted)),
+    var(--aml-shadow-2);
+}
+
+.card[data-out] {
+  opacity: 0.55;
+}
+
+.cardOpen {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-05);
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--aml-text);
+  cursor: default;
+  /* WebKit will not start a drag from a <button> on `draggable` alone (WP-2.1's lesson). */
+  -webkit-user-drag: element;
+}
+
+.cardName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--aml-size-sm);
+  font-weight: var(--aml-weight-semi);
+}
+
+.cardOpen:hover .cardName {
+  color: var(--aml-primary);
+}
+
+.synopsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-2);
+}
+
+.add {
+  width: var(--lane-head);
+}
+
+.addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: var(--aml-highlight);
+  color: var(--aml-text-2);
+  cursor: default;
+}
+
+.addButton:hover {
+  color: var(--aml-text);
+}
+
+.name {
+  width: 100%;
+  height: var(--aml-row-sm);
+  font: inherit;
+  font-size: var(--aml-size-md);
+  padding: 0 var(--aml-space-15);
+  border: 1px solid var(--aml-primary);
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  color: var(--aml-text);
+}
+
+/* The Browser's menu, with a column for the tick. */
+.menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 200px;
+  max-width: 320px;
+  padding: var(--aml-space-15);
+  background: var(--aml-surface);
+  color: var(--aml-text);
+  border-radius: var(--aml-radius-lg);
+  box-shadow: var(--aml-shadow-3);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menuItem {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--aml-size-md);
+  text-align: left;
+  height: var(--aml-row);
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-15);
+  padding: 0 var(--aml-space-2);
+  border-radius: var(--aml-radius-sm);
+  cursor: default;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--aml-primary);
+  color: var(--aml-surface);
+  outline: none;
+}
+
+.tick {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.menuLabel {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

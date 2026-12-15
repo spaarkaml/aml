@@ -2,8 +2,8 @@
 //!
 //! The manifest holds only what the files cannot say for themselves — the order of the
 //! Binder, what a compile leaves out, and the Project's own goal. Everything else about a
-//! document (its synopsis, its label, its status, its own word target) is front matter in
-//! that document, where it survives being read by anything but AML.
+//! document (its synopsis, its label, its status, its own word target, the plot threads it
+//! is on) is front matter in that document, where it survives being read by anything but AML.
 //!
 //! Like `.aml/boundings.yaml` the file is synced, so it is written one item per line and
 //! parsed by hand rather than through a general YAML library: the exact line shape is the
@@ -39,6 +39,9 @@ const HEADER: &str =
 pub const SYNOPSIS_KEY: &str = "synopsis";
 pub const LABEL_KEY: &str = "label";
 pub const STATUS_KEY: &str = "status";
+/// The plot threads a document is on (WP-5.10): a list, because one document may be on
+/// several, and where two threads share a document is where the book's strands cross.
+pub const THREADS_KEY: &str = "threads";
 
 /// A Project folder as the Overview lists it, without reading its manifest.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -62,6 +65,10 @@ pub struct Manifest {
     pub binder: Vec<String>,
     /// Project-relative paths left out of a compile; a folder excludes everything under it.
     pub exclude: Vec<String>,
+    /// The order the plot threads' lanes are drawn in, and nothing else about them: a thread
+    /// exists the moment a document names it, and one listed here that no document is on
+    /// still has its lane — it may have been named before it was written.
+    pub threads: Vec<String>,
     /// Top-level blocks this version does not model, kept verbatim and written back.
     pub extra: Vec<String>,
 }
@@ -83,6 +90,8 @@ pub struct BinderItem {
     pub synopsis: String,
     pub label: String,
     pub status: String,
+    /// The plot threads this document is on, in the order its front matter names them.
+    pub threads: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -97,6 +106,9 @@ pub struct Project {
     pub target: Option<u32>,
     pub deadline: Option<String>,
     pub binder: Vec<BinderItem>,
+    /// Every plot thread, in lane order: the manifest's, then the ones documents are on that
+    /// it has never listed, alphabetically.
+    pub threads: Vec<String>,
 }
 
 /// Per-note facts the Binder shows, from the index (WP-5.1): words and the card's properties.
@@ -106,9 +118,18 @@ pub struct NoteCard {
     pub synopsis: String,
     pub label: String,
     pub status: String,
+    pub threads: Vec<String>,
 }
 
 /* ---------------- the manifest file ---------------- */
+
+/// Which of the manifest's lists the indented lines under a key belong to.
+#[derive(Clone, Copy)]
+enum Block {
+    Binder,
+    Exclude,
+    Threads,
+}
 
 fn is_date(value: &str) -> bool {
     value.len() == 10
@@ -123,7 +144,7 @@ fn is_date(value: &str) -> bool {
 
 pub fn parse(text: &str) -> Manifest {
     let mut m = Manifest::default();
-    let mut list: Option<bool> = None; // Some(true) = binder, Some(false) = exclude
+    let mut list: Option<Block> = None;
     let mut extra = false;
     for line in text.lines() {
         let indented = line.starts_with([' ', '\t']);
@@ -151,8 +172,9 @@ pub fn parse(text: &str) -> Manifest {
                     let v = unquote(value);
                     m.deadline = is_date(&v).then_some(v);
                 }
-                "binder" => list = Some(true),
-                "exclude" => list = Some(false),
+                "binder" => list = Some(Block::Binder),
+                "exclude" => list = Some(Block::Exclude),
+                "threads" => list = Some(Block::Threads),
                 _ => {
                     extra = true;
                     m.extra.push(line.to_string());
@@ -164,19 +186,19 @@ pub fn parse(text: &str) -> Manifest {
             m.extra.push(line.to_string());
             continue;
         }
-        let Some(is_binder) = list else { continue };
+        let Some(block) = list else { continue };
         let Some(item) = trimmed.strip_prefix("- ") else {
             continue;
         };
-        let item = tidy(&unquote(item));
+        // A thread is a name, not a path: it is trimmed and otherwise left as it was typed.
+        let (item, into) = match block {
+            Block::Binder => (tidy(&unquote(item)), &mut m.binder),
+            Block::Exclude => (tidy(&unquote(item)), &mut m.exclude),
+            Block::Threads => (unquote(item).trim().to_string(), &mut m.threads),
+        };
         if item.is_empty() {
             continue;
         }
-        let into = if is_binder {
-            &mut m.binder
-        } else {
-            &mut m.exclude
-        };
         if !into.contains(&item) {
             into.push(item);
         }
@@ -203,6 +225,12 @@ pub fn to_yaml(m: &Manifest) -> String {
             out.push_str(&format!("  - {}\n", quote(path)));
         }
     }
+    if !m.threads.is_empty() {
+        out.push_str("threads:\n");
+        for thread in &m.threads {
+            out.push_str(&format!("  - {}\n", quote(thread)));
+        }
+    }
     for line in &m.extra {
         out.push_str(line);
         out.push('\n');
@@ -224,6 +252,43 @@ fn tidy(raw: &str) -> String {
         }
     }
     parts.join("/")
+}
+
+/// Thread names as they are kept: trimmed, the empty ones dropped, each listed once.
+pub fn tidy_threads(threads: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(threads.len());
+    for thread in threads {
+        let thread = thread.trim();
+        if !thread.is_empty() && !out.iter().any(|t| t == thread) {
+            out.push(thread.to_string());
+        }
+    }
+    out
+}
+
+/// A document's threads after `from` has been renamed to `to`, or taken off when `to` is
+/// empty. Renaming onto a thread the document is already on leaves it there once: that is
+/// the two threads merging.
+fn renamed(threads: &[String], from: &str, to: &str) -> Vec<String> {
+    let swapped: Vec<String> = threads
+        .iter()
+        .map(|t| if t == from { to.to_string() } else { t.clone() })
+        .collect();
+    tidy_threads(&swapped)
+}
+
+/// The lanes, in order: the manifest's first, then every thread a document is on that the
+/// manifest has not listed, alphabetically — so a thread that arrived over sync in a note
+/// has a lane, and the same lane on both machines.
+fn lanes(listed: &[String], binder: &[BinderItem]) -> Vec<String> {
+    let mut unlisted: Vec<&String> = Vec::new();
+    for thread in binder.iter().flat_map(|i| i.threads.iter()) {
+        if !listed.contains(thread) && !unlisted.contains(&thread) {
+            unlisted.push(thread);
+        }
+    }
+    unlisted.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then(a.cmp(b)));
+    listed.iter().chain(unlisted).cloned().collect()
 }
 
 /* ---------------- the folder ---------------- */
@@ -296,6 +361,16 @@ fn order(nodes: &mut [DiskNode], index: &HashMap<&str, usize>) {
     }
 }
 
+/// Every note under `nodes`, project-relative, however deep.
+fn notes_in(nodes: &[DiskNode], out: &mut Vec<String>) {
+    for node in nodes {
+        if node.kind == EntryKind::Note {
+            out.push(node.rel.clone());
+        }
+        notes_in(&node.children, out);
+    }
+}
+
 fn flatten(
     nodes: &[DiskNode],
     project: &str,
@@ -327,6 +402,7 @@ fn flatten(
             synopsis: card.synopsis,
             label: card.label,
             status: card.status,
+            threads: card.threads,
         });
         flatten(
             &node.children,
@@ -379,6 +455,7 @@ impl Folio {
         order(&mut nodes, &index);
         let mut binder = Vec::new();
         flatten(&nodes, rel, 0, false, &m.exclude, facts, &mut binder);
+        let threads = lanes(&m.threads, &binder);
         Ok(Project {
             path: rel.to_string(),
             name: rel.rsplit('/').next().unwrap_or(rel).to_string(),
@@ -386,6 +463,7 @@ impl Folio {
             target: m.target,
             deadline: m.deadline,
             binder,
+            threads,
         })
     }
 
@@ -435,6 +513,57 @@ impl Folio {
             front_matter::get_key(&text, LABEL_KEY),
             front_matter::get_key(&text, STATUS_KEY),
         ))
+    }
+
+    /// Writes the plot threads a document is on onto the note itself, through the same
+    /// write a card uses, and returns what it now says.
+    pub fn write_threads(&self, note_rel: &str, threads: &[String]) -> Result<Vec<String>> {
+        let note = self.read_note(note_rel)?;
+        let text = front_matter::set_list(&note.text, THREADS_KEY, &tidy_threads(threads));
+        if text != note.text {
+            self.write_note(note_rel, &text, None)?;
+        }
+        Ok(front_matter::get_list(&text, THREADS_KEY))
+    }
+
+    /// Renames the thread `from` to `to` in every document under the Project that is on it
+    /// and in the manifest; an empty `to` takes it off both. Returns every note under the
+    /// Project with the threads its file now names, Folio-relative.
+    ///
+    /// The documents are found by reading the files rather than asking the index, which may
+    /// be a moment behind a card that was only just moved. Each one is rewritten with the
+    /// ordinary note write, so each keeps a Snapshot of what it said before. The notes go
+    /// first and the manifest last: a rename that stops half way leaves the lane under its
+    /// old name with the documents still to do, and doing it again finishes the job.
+    pub fn rename_thread(
+        &self,
+        rel: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<(String, Vec<String>)>> {
+        let dir = self.project_dir(rel)?;
+        let (from, to) = (from.trim(), to.trim());
+        let mut notes = Vec::new();
+        notes_in(&walk(&dir, "", 0), &mut notes);
+
+        let mut out = Vec::with_capacity(notes.len());
+        for note_rel in notes {
+            let path = format!("{rel}/{note_rel}");
+            // A file that is not text has no front matter to be on a thread with.
+            let Ok(note) = self.read_note(&path) else {
+                continue;
+            };
+            let mut threads = front_matter::get_list(&note.text, THREADS_KEY);
+            if !from.is_empty() && from != to && threads.iter().any(|t| t == from) {
+                threads = self.write_threads(&path, &renamed(&threads, from, to))?;
+            }
+            out.push((path, threads));
+        }
+
+        if !from.is_empty() && from != to {
+            self.edit_manifest(rel, |m| m.threads = renamed(&m.threads, from, to))?;
+        }
+        Ok(out)
     }
 
     /// Every folder holding a `project.aml.yaml`, with the notes under it.
@@ -521,6 +650,7 @@ mod tests {
                 "part one/02 The road.md".into(),
             ],
             exclude: vec!["part one/02 The road.md".into()],
+            threads: vec!["Main plot".into(), "The debt, and who pays".into()],
             extra: Vec::new(),
         }
     }
@@ -721,6 +851,7 @@ mod tests {
                 synopsis: "She reaches the flats".into(),
                 label: String::new(),
                 status: "drafting".into(),
+                threads: Vec::new(),
             },
         )]);
         let p = folio.project("The Salt Road", &facts).unwrap();
@@ -758,5 +889,181 @@ mod tests {
             Some("Books")
         );
         assert_eq!(project_of(&projects, "Inbox.md"), None);
+    }
+
+    #[test]
+    fn the_lane_order_is_one_thread_per_line_and_older_blocks_are_still_kept() {
+        let text = to_yaml(&sample());
+        assert!(text.contains("\nthreads:\n  - \"Main plot\"\n  - \"The debt, and who pays\"\n"));
+
+        // Beside a block this version does not model, both survive the round trip.
+        let m = parse(
+            "title: Book\nbinder:\n  - \"01.md\"\nthreads:\n  - \"Romance\"\n  -  Main plot \n  - \"Romance\"\n  - \"\"\npresets:\n  - name: Examiner copy\n",
+        );
+        assert_eq!(m.threads, ["Romance", "Main plot"]);
+        assert_eq!(m.binder, ["01.md"]);
+        assert_eq!(m.extra, ["presets:", "  - name: Examiner copy"]);
+        let written = to_yaml(&m);
+        assert!(written.contains("threads:\n  - \"Romance\"\n  - \"Main plot\"\npresets:\n"));
+        assert_eq!(parse(&written), m);
+
+        // A Project with no threads says nothing about them.
+        assert!(!to_yaml(&Manifest::default()).contains("threads"));
+    }
+
+    fn threads_of(folio: &Folio, note: &str) -> Vec<String> {
+        front_matter::get_list(&folio.read_note(note).unwrap().text, THREADS_KEY)
+    }
+
+    #[test]
+    fn lanes_are_the_manifests_order_then_the_threads_it_has_never_listed() {
+        let (_dir, folio) = folio_with_a_project();
+        folio.create_project("The Salt Road", "").unwrap();
+        folio
+            .edit_manifest("The Salt Road", |m| {
+                m.threads = vec!["Romance".into(), "Main plot".into(), "Epilogue".into()];
+            })
+            .unwrap();
+        let card = |threads: &[&str]| NoteCard {
+            threads: threads.iter().map(|t| t.to_string()).collect(),
+            ..NoteCard::default()
+        };
+        let facts = HashMap::from([
+            (
+                "The Salt Road/part one/01 Arrival.md".to_string(),
+                card(&["Main plot", "the debt"]),
+            ),
+            (
+                "The Salt Road/part two/03 Salt.md".to_string(),
+                card(&["Mystery", "Main plot", "betrayal"]),
+            ),
+        ]);
+        let p = folio.project("The Salt Road", &facts).unwrap();
+        // Listed first, in the manifest's order — including the one nothing is on yet — and
+        // then what the documents name, alphabetically whatever its capitals.
+        assert_eq!(
+            p.threads,
+            [
+                "Romance",
+                "Main plot",
+                "Epilogue",
+                "betrayal",
+                "Mystery",
+                "the debt"
+            ]
+        );
+        let arrival = p
+            .binder
+            .iter()
+            .find(|i| i.rel == "part one/01 Arrival.md")
+            .unwrap();
+        assert_eq!(arrival.threads, ["Main plot", "the debt"]);
+    }
+
+    #[test]
+    fn a_documents_threads_are_written_to_the_note_and_keep_a_snapshot() {
+        let (_dir, folio) = folio_with_a_project();
+        folio.create_project("The Salt Road", "").unwrap();
+        let note = "The Salt Road/part one/01 Arrival.md";
+        let written = folio
+            .write_threads(
+                note,
+                &[" Main plot ".into(), "Romance".into(), "Main plot".into()],
+            )
+            .unwrap();
+        assert_eq!(written, ["Main plot", "Romance"]);
+        let text = folio.read_note(note).unwrap().text;
+        assert_eq!(
+            text,
+            "---\nsynopsis: She reaches the flats\nstatus: drafting\nthreads: [Main plot, Romance]\n---\n\nWords here.\n"
+        );
+        // It went through the ordinary note write, which keeps what the note said before.
+        assert_eq!(folio.snapshots(note).unwrap().len(), 1);
+        // Nothing about a document's threads is in the manifest.
+        assert!(!to_yaml(&folio.manifest("The Salt Road").unwrap()).contains("Romance"));
+
+        // Off every thread, the key goes and the rest of the front matter stays.
+        assert!(folio.write_threads(note, &[]).unwrap().is_empty());
+        assert!(!folio.read_note(note).unwrap().text.contains("threads"));
+    }
+
+    #[test]
+    fn renaming_a_thread_rewrites_every_document_on_it_and_the_manifest() {
+        let (_dir, folio) = folio_with_a_project();
+        folio.create_project("The Salt Road", "").unwrap();
+        let arrival = "The Salt Road/part one/01 Arrival.md";
+        let road = "The Salt Road/part one/02 The road.md";
+        let salt = "The Salt Road/part two/03 Salt.md";
+        folio
+            .write_threads(arrival, &["Main plot".into(), "Romance".into()])
+            .unwrap();
+        folio.write_threads(salt, &["Romance".into()]).unwrap();
+        folio
+            .edit_manifest("The Salt Road", |m| {
+                m.threads = vec!["Main plot".into(), "Romance".into()];
+            })
+            .unwrap();
+        let untouched = folio.read_note(road).unwrap();
+
+        let after = folio
+            .rename_thread("The Salt Road", "Romance", "The debt, and who pays")
+            .unwrap();
+        assert_eq!(
+            threads_of(&folio, arrival),
+            ["Main plot", "The debt, and who pays"]
+        );
+        assert_eq!(threads_of(&folio, salt), ["The debt, and who pays"]);
+        assert_eq!(
+            folio.manifest("The Salt Road").unwrap().threads,
+            ["Main plot", "The debt, and who pays"]
+        );
+        // Every note under the Project comes back with what its file now says.
+        assert_eq!(after.len(), 3);
+        assert!(after.contains(&(salt.to_string(), vec!["The debt, and who pays".to_string()])));
+        // A document that was never on the thread is not written at all.
+        let road_now = folio.read_note(road).unwrap();
+        assert_eq!(road_now.text, untouched.text);
+        assert_eq!(road_now.mtime, untouched.mtime);
+        assert!(folio.snapshots(road).unwrap().is_empty());
+
+        // Onto a name that is already a thread, the two merge: once in the document that
+        // was on both, once in the manifest.
+        folio
+            .rename_thread("The Salt Road", "The debt, and who pays", "Main plot")
+            .unwrap();
+        assert_eq!(threads_of(&folio, arrival), ["Main plot"]);
+        assert_eq!(threads_of(&folio, salt), ["Main plot"]);
+        assert_eq!(
+            folio.manifest("The Salt Road").unwrap().threads,
+            ["Main plot"]
+        );
+    }
+
+    #[test]
+    fn removing_a_thread_takes_it_off_the_documents_and_out_of_the_manifest() {
+        let (_dir, folio) = folio_with_a_project();
+        folio.create_project("The Salt Road", "").unwrap();
+        let arrival = "The Salt Road/part one/01 Arrival.md";
+        let road = "The Salt Road/part one/02 The road.md";
+        folio
+            .write_threads(arrival, &["Main plot".into(), "Romance".into()])
+            .unwrap();
+        folio.write_threads(road, &["Romance".into()]).unwrap();
+        folio
+            .edit_manifest("The Salt Road", |m| {
+                m.threads = vec!["Romance".into(), "Main plot".into()];
+            })
+            .unwrap();
+
+        folio
+            .rename_thread("The Salt Road", "Romance", "  ")
+            .unwrap();
+        assert_eq!(threads_of(&folio, arrival), ["Main plot"]);
+        // The road was only on the thread that went, so its note is as it was written.
+        assert_eq!(folio.read_note(road).unwrap().text, "# Two\n");
+        assert_eq!(
+            folio.manifest("The Salt Road").unwrap().threads,
+            ["Main plot"]
+        );
     }
 }

@@ -1,0 +1,166 @@
+import type { BinderItem, Project } from "@/ipc";
+
+/**
+ * Everything the Threads screen works out from a Project (WP-5.10), kept apart from the
+ * component for the same reason `project.ts` is: every figure on screen has a test.
+ *
+ * A plot thread is nothing but a name in a document's own `threads:` front matter, so there
+ * is no thread to look up — only documents that say they are on one. The screen is a grid
+ * of those: the Binder's top level across, the threads down, and what matters most in it is
+ * the cells with nothing in them.
+ */
+
+/** One column: a part with the documents under it, or a document at the top of the Project. */
+export interface Column {
+  /** The part, or the document that is a column of its own. */
+  head: BinderItem;
+  documents: BinderItem[];
+}
+
+/** One lane: a thread, or the last lane, for the documents that are on none. */
+export interface Lane {
+  /** The thread's name; null for the lane of documents on no thread. */
+  thread: string | null;
+  name: string;
+}
+
+export const NO_THREAD = "No thread";
+
+/**
+ * The top level of the Binder, in order. A part is one column holding every document under
+ * it, however deeply — a sub-part is still that part of the book — and a document at the
+ * top level is a column of its own, so a Project with no parts is one column per document.
+ */
+export function columnsOf(project: Project | null): Column[] {
+  const columns: Column[] = [];
+  let part: Column | null = null;
+  for (const item of project?.binder ?? []) {
+    if (item.depth === 0) {
+      part = item.kind === "folder" ? { head: item, documents: [] } : null;
+      if (part) columns.push(part);
+      else if (item.kind === "note") columns.push({ head: item, documents: [item] });
+      continue;
+    }
+    if (item.kind === "note") part?.documents.push(item);
+  }
+  return columns;
+}
+
+/** The threads in lane order, then the lane for documents on none of them. */
+export function lanesOf(project: Project | null): Lane[] {
+  const lanes: Lane[] = (project?.threads ?? []).map((thread) => ({ thread, name: thread }));
+  lanes.push({ thread: null, name: NO_THREAD });
+  return lanes;
+}
+
+/** True when `item` belongs in the lane `thread`: on it, or on nothing for the last lane. */
+export function isOn(item: BinderItem, thread: string | null): boolean {
+  return thread === null ? item.threads.length === 0 : item.threads.includes(thread);
+}
+
+/** The documents of one column that sit in one lane, in Binder order. */
+export function cellOf(column: Column, thread: string | null): BinderItem[] {
+  return column.documents.filter((d) => isOn(d, thread));
+}
+
+export interface ThreadStats {
+  /** Columns with at least one document on the thread. */
+  present: number;
+  /** Every column in the Project. */
+  total: number;
+  /** The longest run of columns the thread is missing from once it has begun. */
+  longestGap: number;
+}
+
+/**
+ * Where a thread is and where it is not, counted in columns rather than cards: three scenes
+ * in one chapter are one appearance, and what a writer is looking for is the chapters it
+ * skips.
+ *
+ * A gap is counted from the thread's first appearance on, to the end of the book. The
+ * columns before a thread begins are not a gap — a subplot that starts in the second act
+ * has not gone quiet in the first — but the ones after its last card are: that is the
+ * thread that never reaches the last act.
+ */
+export function threadStats(columns: Column[], thread: string | null): ThreadStats {
+  let present = 0;
+  let longestGap = 0;
+  let run = 0;
+  for (const column of columns) {
+    if (cellOf(column, thread).length > 0) {
+      present += 1;
+      run = 0;
+    } else if (present > 0) {
+      run += 1;
+      longestGap = Math.max(longestGap, run);
+    }
+  }
+  return { present, total: columns.length, longestGap };
+}
+
+/** A lane header's figures: "in 9 of 24 · longest gap 6". */
+export function describeStats(stats: ThreadStats): string {
+  const base = `in ${stats.present} of ${stats.total}`;
+  return stats.longestGap > 0 ? `${base} · longest gap ${stats.longestGap}` : base;
+}
+
+/** Thread names as they are kept: trimmed, the empty ones dropped, each listed once. */
+export function tidyThreads(threads: Iterable<string>): string[] {
+  const out: string[] = [];
+  for (const raw of threads) {
+    const thread = raw.trim();
+    if (thread && !out.includes(thread)) out.push(thread);
+  }
+  return out;
+}
+
+/**
+ * A document's threads after its card is dragged from one lane to another: it leaves the
+ * thread it was dragged from and joins the one it is dropped on, in the same place in its
+ * list. `null` is the lane for documents on no thread — from there a card only joins, and
+ * dropped there it only leaves.
+ */
+export function moveBetween(threads: string[], from: string | null, to: string | null): string[] {
+  if (from === to) return tidyThreads(threads);
+  if (to === null) return tidyThreads(threads.filter((t) => t !== from));
+  if (from === null || !threads.includes(from)) return tidyThreads([...threads, to]);
+  return tidyThreads(threads.map((t) => (t === from ? to : t)));
+}
+
+/** A document's threads with `thread` put on if it was off and taken off if it was on. */
+export function toggleThread(threads: string[], thread: string): string[] {
+  return threads.includes(thread)
+    ? tidyThreads(threads.filter((t) => t !== thread))
+    : tidyThreads([...threads, thread]);
+}
+
+/**
+ * The lane order with `thread` moved one place up (`-1`) or down (`1`). Null when it is
+ * already at that end. The whole order comes back, so a thread the manifest had not listed
+ * yet is written down where it has been standing.
+ */
+export function shiftThread(threads: string[], thread: string, by: -1 | 1): string[] | null {
+  const at = threads.indexOf(thread);
+  const to = at + by;
+  if (at === -1 || to < 0 || to >= threads.length) return null;
+  const order = [...threads];
+  order.splice(at, 1);
+  order.splice(to, 0, thread);
+  return order;
+}
+
+/** How many documents are on a thread — what removing it would rewrite. */
+export function documentsOn(project: Project | null, thread: string): number {
+  return (project?.binder ?? []).filter((i) => i.kind === "note" && i.threads.includes(thread))
+    .length;
+}
+
+/** The first line of a synopsis, which is all a card in a lane has room for. */
+export function firstLine(synopsis: string): string {
+  return (
+    synopsis
+      .split("\n")
+      .map((l) => l.trim())
+      .find((l) => l.length > 0) ?? ""
+  );
+}
