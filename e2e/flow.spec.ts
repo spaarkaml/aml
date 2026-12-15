@@ -207,3 +207,17 @@ test("the Bounding prompt leaves a Project's notes alone, and stays dismissed", 
   await expect(page.getByTestId("note-editor")).toContainText("Quick thoughts.");
   await expect(page.getByTestId("bounding-prompt")).toHaveCount(0);
 });
+
+test("a new note goes to the Project in front, not beside the note behind it", async ({ page }) => {
+  await page.getByTestId("folio-tree").getByText("Inbox", { exact: true }).click();
+  await expect(page.getByRole("tab", { selected: true })).toContainText("Inbox");
+
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByTestId("palette-input").fill(`Open Project: ${PROJECT}`);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("project-screen")).toBeVisible();
+
+  await page.keyboard.press("ControlOrMeta+n");
+  await expect.poll(async () => Object.keys(await notes(page))).toContain(`${PROJECT}/Untitled.md`);
+  expect(Object.keys(await notes(page))).not.toContain("Untitled.md");
+});

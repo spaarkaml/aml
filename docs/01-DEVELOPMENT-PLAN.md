@@ -169,6 +169,7 @@ Roughly 80–95 AI sessions. Stages 2 and 3 can overlap; 6 and 7 can overlap.
 | 5.8 | Project dashboard — *done 2026-09-12* |
 | 5.9 | ~~**The story bible**: characters, places, factions and items as Types beside the manuscript, kept out of the Binder; **Appearances** read from the manuscript's own text by name and alias, as a grid of bible notes against chapters~~ **done 2026-12-15, by request** |
 | 5.10 | ~~**Plot threads**: a `threads:` list on a document, lane order in the manifest, and a Threads screen — lanes by thread, columns by part, with presence and longest gap per thread~~ **done 2026-12-15, by request** |
+| 5.11 | ~~**Planning flow**: one rule for adding (name first, in place, never navigate) across the Binder, Corkboard, Threads, Appearances and Views; screens in Back/Forward with shortcuts; a Project section in the Context panel; a brainstormed list turned into notes; capture from the Overview; diagram editor that asks before discarding, undoes one gesture at a time and takes cards quickly~~ **done 2026-12-16, after a UX audit of the planning surfaces**. The Board and the Desk follow as 0.7.0 |
 
 ### Quality Gate 5
 - [ ] Recreate a real manuscript as a Project; reorder in Corkboard → Binder/file order agree; Outliner totals match

@@ -12,12 +12,12 @@ import { reformatNote } from "@/features/editor/reformat";
 import { useEditorStore } from "@/features/editor/store";
 import { listToNotes } from "@/features/editor/toNotes";
 import { useBrowserStore } from "@/features/folio/browserStore";
-import { activeDir, useFolioStore } from "@/features/folio/store";
+import { useFolioStore } from "@/features/folio/store";
 import { useGraphStore } from "@/features/graph/store";
 import { useHistoryStore } from "@/features/history/store";
 import { useIndexStore } from "@/features/index/store";
 import { useLayoutStore } from "@/features/layout/store";
-import { goBack, goForward, goToScreen } from "@/features/navigation/screens";
+import { goBack, goForward, goToScreen, newNoteDir } from "@/features/navigation/screens";
 import { useOutlineStore } from "@/features/outline/store";
 import { splitAtCursor } from "@/features/project/split";
 import { useProjectStore } from "@/features/project/store";
@@ -140,13 +140,13 @@ const TAB_COMMANDS: Command[] = [
     group: "Note",
     shortcut: SHORTCUTS.newNote,
     global: true,
-    run: () => void useFolioStore.getState().createNote(activeDir()),
+    run: () => void useFolioStore.getState().createNote(newNoteDir()),
   },
   {
     id: "folder.new",
     title: "New Folder",
     group: "Folio",
-    run: () => void useFolioStore.getState().createFolder(activeDir()),
+    run: () => void useFolioStore.getState().createFolder(newNoteDir()),
   },
   {
     id: "note.history",

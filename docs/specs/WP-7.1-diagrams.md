@@ -77,6 +77,9 @@ than a handler per shape. The drawing stays a drawing, and what gets picked firs
 can read instead of whatever the DOM happened to stack.
 
 ### The symbol set
+*(WP-5.11 added a fourteenth node kind, **Card**, in a family of its own called Basics, and a
+tenth link kind, **Leads to**, which is now the default; nothing below was removed.)*
+
 Thirteen node kinds in three families, chosen for psychological and influence work rather than
 for flowcharts:
 

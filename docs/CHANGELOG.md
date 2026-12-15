@@ -4,6 +4,41 @@ All notable changes. Format: one entry per work package.
 
 ## Unreleased
 
+## 0.6.1 — 2026-12-16
+
+### WP-5.11 — Planning flow (2026-12-16)
+Planning in AML was slower than it should have been: adding anything threw you into the editor, screens were dead ends, and the features did not know about each other. This release is the refinements and the connections.
+
+**Stay where you are**
+- **Add cards on the Corkboard.** A *+ Card* at the end of each part: type a name, press Enter, type the next. Ten cards is ten names.
+- **The Binder asks for a name first** for a document or a part, and no longer makes a folder called "New folder".
+- **Add characters on Appearances** one after another without being taken to each note.
+- **Back returns to the screen you came from.** Open a card, press ⌘[ and you are on the Corkboard again, on that card. Escape closes a screen.
+- **⌘⇧C, ⌘⇧T and ⌘⇧A** open the Corkboard, Threads and Appearances from any note in a Project, and land on that note.
+
+**The features know each other**
+- **A Project section in the Context panel** for the note you are writing: where it sits in the book, its synopsis, status and label, the threads it is on, and who the story bible finds in it. For a character, the chapters that name them. Edit any of it there.
+- **Turn List into Notes.** A bulleted brainstorm becomes one note per item, anything indented under an item becomes its synopsis, and the list is left as links to them. In a Project they are cards, in the list's order.
+- **Capture** at the top of the Overview: a thought and Enter adds it to today's note without opening it.
+- **A View can add a row** — the *Cast* can gain a character — and keeps up as the Folio changes.
+- **Appearances counts a card's synopsis**, so a chapter you have only outlined already shows who is in it.
+- **One card, one menu** on the Corkboard, in Threads and in the Binder: Open, Rename, Threads, Leave out of compile, Move to Trash.
+
+**The diagram editor**
+- **It no longer loses your drawing.** Closing with unsaved changes asks first; Escape in a field only leaves the field.
+- **Undo undoes one thing**: a whole drag, a burst of typing.
+- **Faster to draw with**: a tool stays selected so you can place several shapes, double-click adds one, and you can type the label straight away. A plain **Card** shape leads the palette.
+- Select several shapes (Shift-click or drag a box), duplicate with ⌘D, nudge with the arrow keys. Two-finger scroll pans and pinch zooms; with a mouse, hold Space and drag.
+- A drawing can grow up and to the left as well as down and right, and a drawing that cannot be read can no longer be saved over.
+
+**Fixes**
+- A new note made inside a Project is now named from its `#` title, as notes made elsewhere already were.
+- Renaming a document no longer loses its place in the Binder or its *left out of the compile* mark.
+- ⌘N with a Project screen in front makes the note in that Project, not beside the note behind it.
+- An empty property showed the word "null", and editing another property rewrote it as `null` in the file. It is now empty, and left as you typed it.
+- The Bounding prompt no longer sits over every chapter and character of a Project, and stays dismissed once dismissed.
+- The palette lists what you ran lately first, and can open a Project. A Daily note opens with the caret at the end.
+
 ## 0.6.0 — 2026-12-15
 
 ### WP-7.6 — Views (2026-12-15)

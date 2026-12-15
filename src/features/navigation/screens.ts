@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { commandRegistry } from "@/features/commands/registry";
+import { activeDir } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
 import { type ProjectScreen, useProjectStore } from "@/features/project/store";
 import { useTabsStore } from "@/features/tabs/store";
@@ -57,6 +58,17 @@ function samePlace(a: Place | null, b: Place | null): boolean {
     return a.project === b.project && a.screen === b.screen;
   }
   return false;
+}
+
+/**
+ * Where a new note goes. With a Project screen in front it is that Project's folder — you are
+ * looking at the Project, not at whatever note happens to be open behind it; otherwise it is
+ * the folder of the open note, as it always was.
+ */
+export function newNoteDir(): string {
+  const place = placeShown();
+  if (place?.kind === "project") return place.project;
+  return activeDir();
 }
 
 /** Closes whichever screen has the page. */

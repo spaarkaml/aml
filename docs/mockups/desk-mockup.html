@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AML — the Desk (design mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* ---- AML's tokens, copied by value from src/app/tokens.css ---- */
+:root {
+  --aml-bg: #f5f5f7;
+  --aml-surface: #ffffff;
+  --aml-text: #1d1d1f;
+  --aml-primary: #006078;
+  --aml-muted: #d8d8dd;
+  --aml-highlight: #e8e8ed;
+  --aml-accent: #e37c78;
+  --aml-text-2: color-mix(in srgb, var(--aml-text) 62%, transparent);
+  --aml-text-3: color-mix(in srgb, var(--aml-text) 50%, transparent);
+  --aml-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --aml-font-editor: "Source Serif 4", "Times New Roman", Times, serif;
+  --aml-font-mono: "IBM Plex Mono", Menlo, Consolas, monospace;
+  --aml-size-xs: 11px; --aml-size-sm: 12px; --aml-size-md: 13px; --aml-size-lg: 15px;
+  --aml-size-xl: 19px; --aml-size-2xl: 26px;
+  --aml-reading-size: 17px;
+  --aml-weight-normal: 400; --aml-weight-medium: 510; --aml-weight-semi: 590; --aml-weight-bold: 680;
+  --aml-space-05: 2px; --aml-space-1: 4px; --aml-space-15: 6px; --aml-space-2: 8px; --aml-space-3: 12px;
+  --aml-space-4: 16px; --aml-space-6: 24px; --aml-space-8: 32px; --aml-space-12: 48px;
+  --aml-row: 28px; --aml-row-sm: 24px;
+  --aml-radius-xs: 3px; --aml-radius-sm: 6px; --aml-radius: 8px; --aml-radius-lg: 12px; --aml-radius-xl: 16px; --aml-radius-pill: 999px;
+  --aml-callout-done: #3d7a4b; --aml-callout-warn: #8a6212; --aml-callout-danger: #b04a46;
+  --aml-mark-yellow: #ffe9a8; --aml-mark-blue: #cfe4fb; --aml-mark-green: #cfeacd; --aml-mark-orange: #ffdcb5;
+  --aml-shadow-1: 0 0 0 0.5px rgb(0 0 0 / 6%), 0 1px 2px rgb(0 0 0 / 5%);
+  --aml-shadow-2: 0 0 0 0.5px rgb(0 0 0 / 6%), 0 2px 6px rgb(0 0 0 / 6%), 0 10px 28px rgb(0 0 0 / 7%);
+  --aml-shadow-3: 0 0 0 0.5px rgb(0 0 0 / 8%), 0 4px 12px rgb(0 0 0 / 8%), 0 24px 64px rgb(0 0 0 / 12%);
+  --aml-scrim: rgb(0 0 0 / 18%);
+  --aml-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --aml-dur-1: 120ms; --aml-dur-2: 180ms; --aml-dur-3: 240ms;
+  color-scheme: light;
+
+  /* The Corkboard's card colours, from CARD_COLOURS in features/project/project.ts. */
+  --card-teal: #006078; --card-salmon: #e37c78; --card-purple: #7a5c9e; --card-green: #4c8b5a;
+  --card-amber: #c08a2e; --card-blue: #2f6fb3;
+
+  /* The mockup's own measurements: the two panels. Changed by the width rules at the end. */
+  --nav-w: 240px;
+  --ctx-w: 320px;
+}
+:root[data-mode="ink"] {
+  --aml-bg: #17262b; --aml-surface: #1f3238; --aml-text: #f0e9e7; --aml-primary: #82bac4;
+  --aml-muted: #2f4a52; --aml-highlight: #3a2e31; --aml-accent: #e37c78;
+  --aml-callout-done: #7fb389; --aml-callout-warn: #d7a955; --aml-callout-danger: #e79b98;
+  --aml-mark-yellow: #6a5a1e; --aml-mark-blue: #234a63; --aml-mark-green: #2a5236; --aml-mark-orange: #6b4620;
+  --aml-shadow-1: 0 0 0 0.5px rgb(255 255 255 / 8%), 0 1px 2px rgb(0 0 0 / 40%);
+  --aml-shadow-2: 0 0 0 0.5px rgb(255 255 255 / 8%), 0 2px 6px rgb(0 0 0 / 40%), 0 10px 28px rgb(0 0 0 / 45%);
+  --aml-shadow-3: 0 0 0 0.5px rgb(255 255 255 / 10%), 0 4px 12px rgb(0 0 0 / 45%), 0 24px 64px rgb(0 0 0 / 55%);
+  --aml-scrim: rgb(0 0 0 / 45%);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--aml-font-ui); font-size: var(--aml-size-md); line-height: 1.35;
+  color: var(--aml-text); background: var(--aml-bg);
+  -webkit-font-smoothing: antialiased; overflow: hidden; cursor: default; user-select: none;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: default; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s { width: 13px; height: 13px; stroke-width: 1.5; }
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--aml-primary) 55%, transparent); outline-offset: 1px; }
+
+/* ---- the shell: the same four rows as src/app/shell/shell.module.css ---- */
+.app { height: 100%; display: grid; grid-template-rows: 52px var(--aml-row) minmax(0, 1fr) 28px; grid-template-columns: minmax(0, 1fr); }
+.topbar { position: relative; display: flex; align-items: center; gap: var(--aml-space-2); padding: 0 var(--aml-space-3) 0 92px; border-bottom: 1px solid var(--aml-muted); font-size: var(--aml-size-sm); }
+.lights { position: absolute; left: 20px; top: 19px; display: flex; gap: 9px; }
+.lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 14%); }
+/* The platform's colours, not AML's — a picture of the window the app sits in. */
+.lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.wordmark { display: inline-flex; color: var(--aml-primary); margin-right: var(--aml-space-1); }
+.ib { height: var(--aml-row); min-width: var(--aml-row); display: inline-flex; align-items: center; justify-content: center; gap: var(--aml-space-15); border: 0; background: transparent; color: var(--aml-text-2); padding: 0 var(--aml-space-15); border-radius: var(--aml-radius); font-size: var(--aml-size-sm); transition: background var(--aml-dur-1) var(--aml-ease); }
+.ib:hover { background: color-mix(in srgb, var(--aml-text) 7%, transparent); color: var(--aml-text); }
+.ib[aria-pressed="true"] { color: var(--aml-primary); }
+.scope { display: flex; align-items: center; gap: var(--aml-space-1); height: var(--aml-row-sm); padding: 0 var(--aml-space-2); border: 0; border-radius: var(--aml-radius-pill); background: var(--aml-highlight); font-size: var(--aml-size-sm); font-weight: var(--aml-weight-medium); }
+.scope .chev { color: var(--aml-text-3); margin-left: 2px; }
+.grow { flex: 1 1 0; min-width: 0; }
+.kbd { height: var(--aml-row); padding: 0 var(--aml-space-15); border: 0; border-radius: var(--aml-radius); background: var(--aml-surface); box-shadow: var(--aml-shadow-1); font-size: var(--aml-size-xs); color: var(--aml-text-2); }
+
+.seg { display: inline-flex; gap: var(--aml-space-05); padding: var(--aml-space-05); border-radius: var(--aml-radius); background: color-mix(in srgb, var(--aml-text) 6%, transparent); }
+.seg button { display: inline-flex; align-items: center; gap: var(--aml-space-15); min-height: var(--aml-row-sm); padding: 0 10px; border: 0; border-radius: var(--aml-radius-sm); background: transparent; color: var(--aml-text-2); font-size: var(--aml-size-sm); font-weight: var(--aml-weight-medium); white-space: nowrap; transition: background var(--aml-dur-1) var(--aml-ease), color var(--aml-dur-1) var(--aml-ease); }
+.seg button:hover { color: var(--aml-text); }
+.seg button[aria-pressed="true"] { background: var(--aml-surface); color: var(--aml-text); font-weight: var(--aml-weight-semi); box-shadow: var(--aml-shadow-1); }
+.seg.small button { min-height: 20px; padding: 0 var(--aml-space-2); font-size: var(--aml-size-xs); }
+.lenses { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.tabs { display: none; align-items: center; gap: var(--aml-space-05); flex: 1 1 0; min-width: 0; }
+.tab { display: flex; align-items: center; height: var(--aml-row); padding: 0 var(--aml-space-3); border: 0; border-radius: var(--aml-radius); background: transparent; color: var(--aml-text-2); font-size: var(--aml-size-sm); max-width: 172px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab.on { background: var(--aml-surface); color: var(--aml-text); font-weight: var(--aml-weight-medium); box-shadow: var(--aml-shadow-1); }
+
+/* The path bar: where you are, and on the Desk the controls of the lens you are in. */
+.pathbar { display: flex; align-items: center; gap: var(--aml-space-1); padding: 0 var(--aml-space-3); color: var(--aml-text-2); font-size: var(--aml-size-sm); white-space: nowrap; min-width: 0; }
+.crumb { display: inline-flex; align-items: center; gap: var(--aml-space-1); height: 22px; padding: 0 var(--aml-space-15); border: 0; border-radius: var(--aml-radius-sm); background: transparent; color: inherit; }
+.crumb:hover { background: color-mix(in srgb, var(--aml-text) 7%, transparent); color: var(--aml-text); }
+.crumb.here { color: var(--aml-text); font-weight: var(--aml-weight-medium); }
+.sep { color: var(--aml-text-3); display: inline-flex; }
+.tools { margin-left: auto; margin-right: calc(var(--ctx-w) + 12px); display: flex; align-items: center; gap: var(--aml-space-2); }
+.app.noctx .tools { margin-right: 0; }
+.tools .lab { font-size: var(--aml-size-xs); color: var(--aml-text-3); }
+.tool { display: inline-flex; align-items: center; gap: var(--aml-space-1); height: 22px; padding: 0 var(--aml-space-15); border: 0; border-radius: var(--aml-radius-sm); background: transparent; color: var(--aml-text-2); font-size: var(--aml-size-xs); font-weight: var(--aml-weight-medium); }
+.tool:hover { background: color-mix(in srgb, var(--aml-text) 7%, transparent); color: var(--aml-text); }
+.tool kbd, .hint kbd { font: inherit; color: var(--aml-text-3); font-weight: var(--aml-weight-normal); }
+.key { display: inline-flex; align-items: center; gap: var(--aml-space-3); font-size: var(--aml-size-xs); }
+.key span { display: inline-flex; align-items: center; gap: var(--aml-space-1); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--aml-muted); }
+
+/* ---- body: a ground, and two panels that float on it ---- */
+.body { position: relative; min-height: 0; overflow: hidden;
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--aml-text) 13%, transparent) 1px, transparent 1.4px);
+  background-size: 24px 24px; }
+.app[data-lens]:not([data-lens="board"]) .body, .app[data-layout="page"] .body { background-image: none; }
+.panel { position: absolute; top: var(--aml-space-2); bottom: var(--aml-space-2); z-index: 20; display: flex; flex-direction: column; background: var(--aml-surface); border-radius: var(--aml-radius-lg); box-shadow: var(--aml-shadow-2); overflow: hidden; transition: width var(--aml-dur-3) var(--aml-ease), box-shadow var(--aml-dur-2) var(--aml-ease); }
+.nav { left: var(--aml-space-2); width: var(--nav-w); }
+.ctx { right: var(--aml-space-2); width: var(--ctx-w); }
+.app.peek .ctx { width: min(560px, calc(100% - var(--nav-w) - 56px)); box-shadow: var(--aml-shadow-3); }
+.app.nonav .nav, .app.noctx .ctx { display: none; }
+.centre { position: absolute; top: 0; bottom: 0; left: calc(var(--nav-w) + 24px); right: calc(var(--ctx-w) + 24px); min-width: 0; }
+.app.nonav .centre { left: 0; } .app.noctx .centre { right: 0; }
+/* What scrolls under the capture field fades out before it gets there. */
+.centre::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 84px; z-index: 5; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--aml-bg) 62%); }
+.app[data-lens="board"] .centre::after { display: none; }
+.scroll { position: absolute; inset: 0; overflow: auto; padding: var(--aml-space-4) var(--aml-space-2) 76px; scrollbar-width: thin; }
+
+/* ---- the navigator (the Browser panel, on the Desk) ---- */
+.navscroll { flex: 1; min-height: 0; overflow: auto; padding: var(--aml-space-2); scrollbar-width: thin; }
+.find { display: flex; align-items: center; gap: var(--aml-space-15); height: var(--aml-row); margin: var(--aml-space-2) var(--aml-space-2) 0; padding: 0 var(--aml-space-2); border-radius: var(--aml-radius); background: color-mix(in srgb, var(--aml-text) 6%, transparent); color: var(--aml-text-3); font-size: var(--aml-size-sm); }
+.find span { flex: 1; } .find kbd { font: inherit; font-size: var(--aml-size-xs); }
+.sect { display: flex; align-items: center; height: var(--aml-row-sm); margin-top: var(--aml-space-3); padding: 0 var(--aml-space-15) 0 var(--aml-space-2); font-size: var(--aml-size-xs); font-weight: var(--aml-weight-semi); color: var(--aml-text-3); }
+.sect:first-child { margin-top: var(--aml-space-1); }
+.sect span { flex: 1; }
+.sect button { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--aml-radius-sm); background: transparent; color: var(--aml-text-3); }
+.sect button:hover { background: color-mix(in srgb, var(--aml-text) 7%, transparent); color: var(--aml-text); }
+.row { display: flex; align-items: center; gap: var(--aml-space-15); height: var(--aml-row-sm); padding: 0 var(--aml-space-2); border-radius: var(--aml-radius-sm); font-size: var(--aml-size-sm); color: var(--aml-text); }
+.row .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row .n { font-size: var(--aml-size-xs); color: var(--aml-text-3); font-variant-numeric: tabular-nums; }
+.row svg { color: var(--aml-text-3); }
+.row.d1 { padding-left: 26px; }
+.row.head { font-weight: var(--aml-weight-medium); }
+.row:hover { background: color-mix(in srgb, var(--aml-text) 5%, transparent); }
+.row.sel { background: color-mix(in srgb, var(--aml-primary) 16%, transparent); }
+.row.sel svg { color: var(--aml-primary); }
+.row.here { font-weight: var(--aml-weight-semi); }
+.row.here svg { color: var(--aml-primary); }
+.navempty { padding: var(--aml-space-1) var(--aml-space-2); font-size: var(--aml-size-sm); color: var(--aml-text-3); }
+.navadd { display: flex; align-items: center; gap: var(--aml-space-15); height: var(--aml-row-sm); padding: 0 var(--aml-space-2); border: 0; border-radius: var(--aml-radius-sm); background: transparent; color: var(--aml-primary); font-size: var(--aml-size-sm); width: 100%; text-align: left; }
+.navadd:hover { background: color-mix(in srgb, var(--aml-text) 5%, transparent); }
+
+/* ---- cards: the same card in every lens ---- */
+.sel-ring { box-shadow: 0 0 0 2px var(--aml-primary), var(--aml-shadow-2) !important; }
+.world { position: absolute; left: 0; top: 0; width: 1500px; height: 1000px; transform-origin: 0 0; }
+.frame { position: absolute; border-radius: var(--aml-radius-xl); background: color-mix(in srgb, var(--aml-text) 4.5%, transparent); }
+.frame b { position: absolute; left: 14px; top: 10px; font-size: var(--aml-size-xs); font-weight: var(--aml-weight-semi); color: var(--aml-text-2); }
+.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.edges path.e { fill: none; stroke: color-mix(in srgb, var(--aml-text) 38%, transparent); stroke-width: 1.3; stroke-linecap: round; }
+.edges path.e.hot { stroke: var(--aml-primary); stroke-width: 1.6; }
+.edges .ah { fill: color-mix(in srgb, var(--aml-text) 45%, transparent); } .edges .ahh { fill: var(--aml-primary); }
+.elabel { position: absolute; transform: translate(-50%, -50%); padding: 1px var(--aml-space-15); border-radius: var(--aml-radius-pill); background: var(--aml-bg); font-size: var(--aml-size-xs); color: var(--aml-text-2); white-space: nowrap; pointer-events: none; }
+.bc { position: absolute; border-radius: var(--aml-radius-lg); background: var(--aml-surface); box-shadow: var(--aml-shadow-1); transition: box-shadow var(--aml-dur-1) var(--aml-ease); }
+.bc:hover { box-shadow: var(--aml-shadow-2); }
+.bc.doc { width: 188px; padding: 10px var(--aml-space-3) var(--aml-space-2); }
+.bc .ttl { display: flex; align-items: center; gap: var(--aml-space-15); font-weight: var(--aml-weight-semi); }
+.bc .syn { margin-top: var(--aml-space-1); font-size: var(--aml-size-sm); color: var(--aml-text-2); line-height: 1.4; }
+.bc .meta { margin-top: var(--aml-space-15); font-size: var(--aml-size-xs); color: var(--aml-text-3); }
+.bc.bible { display: flex; align-items: center; gap: var(--aml-space-2); padding: var(--aml-space-15) var(--aml-space-3) var(--aml-space-15) var(--aml-space-15); border-radius: var(--aml-radius-pill); }
+.bc.bible .av { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--aml-primary) 14%, transparent); color: var(--aml-primary); }
+.bc.bible b { display: block; font-weight: var(--aml-weight-semi); line-height: 1.2; }
+.bc.bible small { display: block; font-size: var(--aml-size-xs); color: var(--aml-text-3); line-height: 1.2; }
+.bc.idea { width: 168px; padding: 10px var(--aml-space-3); border-radius: var(--aml-radius); line-height: 1.4; }
+.tone-yellow { background: var(--aml-mark-yellow) !important; } .tone-blue { background: var(--aml-mark-blue) !important; }
+.tone-green { background: var(--aml-mark-green) !important; } .tone-orange { background: var(--aml-mark-orange) !important; }
+.bc.new { animation: arrive var(--aml-dur-3) var(--aml-ease); }
+@keyframes arrive { from { opacity: 0; transform: scale(0.94); } }
+
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--aml-space-2); text-align: center; padding-bottom: 96px; }
+.empty h2 { margin: 0; font-size: var(--aml-size-xl); font-weight: var(--aml-weight-semi); }
+.empty p { margin: 0; max-width: 380px; color: var(--aml-text-2); line-height: 1.5; }
+.empty .hint { margin-top: var(--aml-space-3); display: flex; gap: var(--aml-space-4); font-size: var(--aml-size-xs); color: var(--aml-text-3); }
+
+/* Corkboard */
+.part { margin: 0 var(--aml-space-2) var(--aml-space-6); }
+.part h3 { display: flex; align-items: baseline; gap: var(--aml-space-2); margin: 0 0 var(--aml-space-2); font-size: var(--aml-size-md); font-weight: var(--aml-weight-semi); color: var(--aml-text-2); }
+.part h3 small { font-size: var(--aml-size-xs); font-weight: var(--aml-weight-normal); color: var(--aml-text-3); font-variant-numeric: tabular-nums; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--aml-space-3); }
+.card { position: relative; display: flex; flex-direction: column; gap: var(--aml-space-15); min-height: 132px; padding: var(--aml-space-3); border-radius: var(--aml-radius-lg); background: var(--aml-surface); box-shadow: var(--aml-shadow-1); overflow: hidden; transition: box-shadow var(--aml-dur-1) var(--aml-ease); }
+.card:hover { box-shadow: var(--aml-shadow-2); }
+.card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--c, transparent); }
+.card .ttl { font-weight: var(--aml-weight-semi); }
+.card .syn { flex: 1; font-size: var(--aml-size-sm); color: var(--aml-text-2); line-height: 1.4; }
+.card .foot { display: flex; align-items: center; gap: var(--aml-space-1); font-size: var(--aml-size-xs); color: var(--aml-text-3); }
+.card .foot .w { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: var(--aml-space-1); height: 18px; padding: 0 var(--aml-space-15); border-radius: var(--aml-radius-pill); background: color-mix(in srgb, var(--aml-text) 6%, transparent); color: var(--aml-text-2); font-size: var(--aml-size-xs); }
+.addcard { display: flex; align-items: center; justify-content: center; gap: var(--aml-space-1); min-height: 40px; border: 0; border-radius: var(--aml-radius-lg); background: color-mix(in srgb, var(--aml-text) 3.5%, transparent); color: var(--aml-text-3); font-size: var(--aml-size-sm); }
+.addcard:hover { background: color-mix(in srgb, var(--aml-text) 6%, transparent); color: var(--aml-text-2); }
+
+/* Threads, Appearances, Outliner: grids over the same documents */
+.grid { display: grid; gap: var(--aml-space-2); margin: 0 var(--aml-space-2); align-items: start; }
+.colhead { font-size: var(--aml-size-sm); font-weight: var(--aml-weight-semi); color: var(--aml-text-2); padding: 0 var(--aml-space-1) var(--aml-space-1); }
+.lane { display: flex; flex-direction: column; gap: 2px; padding: var(--aml-space-15) var(--aml-space-2); border-radius: var(--aml-radius); }
+.lane b { display: flex; align-items: center; gap: var(--aml-space-15); font-weight: var(--aml-weight-semi); }
+.lane small { font-size: var(--aml-size-xs); color: var(--aml-text-3); padding-left: 14px; }
+.lane:hover { background: color-mix(in srgb, var(--aml-text) 5%, transparent); }
+.lane.sel { background: color-mix(in srgb, var(--aml-primary) 16%, transparent); }
+.cell { display: flex; flex-direction: column; gap: var(--aml-space-1); min-height: 44px; padding: var(--aml-space-1); border-radius: var(--aml-radius); background: color-mix(in srgb, var(--aml-text) 3.5%, transparent); }
+.cell.gap { background: color-mix(in srgb, var(--aml-accent) 12%, transparent); align-items: center; justify-content: center; font-size: var(--aml-size-xs); color: var(--aml-text-3); }
+.mini { display: flex; align-items: center; gap: var(--aml-space-15); padding: var(--aml-space-15) var(--aml-space-2); border-radius: var(--aml-radius-sm); background: var(--aml-surface); box-shadow: var(--aml-shadow-1); font-size: var(--aml-size-sm); }
+.mini span.t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rule { grid-column: 1 / -1; height: 1px; background: color-mix(in srgb, var(--aml-text) 8%, transparent); margin: var(--aml-space-1) 0; }
+
+table.ap { border-collapse: separate; border-spacing: 0; margin: 0 var(--aml-space-2); font-size: var(--aml-size-sm); }
+.ap th, .ap td { padding: 0; font-weight: var(--aml-weight-normal); text-align: left; }
+.ap thead th.grp { padding: 0 var(--aml-space-2) var(--aml-space-1); font-size: var(--aml-size-xs); font-weight: var(--aml-weight-semi); color: var(--aml-text-3); }
+.ap thead th.doc { vertical-align: bottom; }
+.ap thead th.doc button { writing-mode: vertical-rl; transform: rotate(180deg); height: 112px; width: 34px; padding: var(--aml-space-15) 0; border: 0; border-radius: var(--aml-radius-sm); background: transparent; color: var(--aml-text-2); font-size: var(--aml-size-sm); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap thead th.doc button:hover { background: color-mix(in srgb, var(--aml-text) 6%, transparent); }
+.ap th.who { min-width: 148px; }
+.ap th.who button { display: flex; align-items: center; gap: var(--aml-space-15); width: 100%; height: var(--aml-row); padding: 0 var(--aml-space-2); border: 0; border-radius: var(--aml-radius-sm); background: transparent; font-weight: var(--aml-weight-medium); text-align: left; }
+.ap th.who button svg { color: var(--aml-text-3); }
+.ap th.who button:hover { background: color-mix(in srgb, var(--aml-text) 6%, transparent); }
+.ap td { width: 34px; height: var(--aml-row); text-align: center; vertical-align: middle; }
+.ap td i { display: inline-block; border-radius: 50%; background: var(--aml-primary); vertical-align: middle; }
+.ap .kind td, .ap .kind th { height: 26px; font-size: var(--aml-size-xs); font-weight: var(--aml-weight-semi); color: var(--aml-text-3); padding: var(--aml-space-2) var(--aml-space-2) 0; vertical-align: bottom; }
+.ap .selcol { background: color-mix(in srgb, var(--aml-primary) 13%, transparent); }
+.ap thead th.selcol { border-radius: var(--aml-radius-sm) var(--aml-radius-sm) 0 0; }
+.ap thead th.selcol button { color: var(--aml-text); font-weight: var(--aml-weight-semi); }
+.ap tr.selrow th, .ap tr.selrow td { background: color-mix(in srgb, var(--aml-primary) 13%, transparent); }
+.ap tr.selrow th { border-radius: var(--aml-radius-sm) 0 0 var(--aml-radius-sm); }
+.ap td.pl { border-left: 1px solid color-mix(in srgb, var(--aml-text) 8%, transparent); } .ap th.pl { border-left: 1px solid color-mix(in srgb, var(--aml-text) 8%, transparent); }
+
+table.ol { width: calc(100% - 16px); margin: 0 var(--aml-space-2); border-collapse: separate; border-spacing: 0; font-size: var(--aml-size-sm); background: var(--aml-surface); border-radius: var(--aml-radius-lg); box-shadow: var(--aml-shadow-1); overflow: hidden; }
+.ol th { text-align: left; font-size: var(--aml-size-xs); font-weight: var(--aml-weight-semi); color: var(--aml-text-3); padding: var(--aml-space-2) var(--aml-space-3); border-bottom: 1px solid color-mix(in srgb, var(--aml-text) 9%, transparent); }
+.ol td { height: 30px; padding: 0 var(--aml-space-3); border-bottom: 1px solid color-mix(in srgb, var(--aml-text) 5%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.ol tr:last-child td { border-bottom: 0; }
+.ol td.num, .ol th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ol td.syn { color: var(--aml-text-2); }
+.ol td .dot { display: inline-block; margin-right: var(--aml-space-15); }
+.ol tbody tr:hover td { background: color-mix(in srgb, var(--aml-text) 3.5%, transparent); }
+.ol tbody tr.sel td { background: color-mix(in srgb, var(--aml-primary) 14%, transparent); }
+.ol tr.grp td { height: 26px; font-size: var(--aml-size-xs); font-weight: var(--aml-weight-semi); color: var(--aml-text-3); background: color-mix(in srgb, var(--aml-text) 3%, transparent); }
+
+/* ---- capture: always to hand, in every lens ---- */
+.capture { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 15; display: flex; align-items: center; gap: var(--aml-space-2); width: min(460px, calc(100% - 32px)); height: 38px; padding: 0 var(--aml-space-15) 0 var(--aml-space-3); border-radius: var(--aml-radius-pill); background: var(--aml-surface); box-shadow: var(--aml-shadow-2); color: var(--aml-text-3); transition: box-shadow var(--aml-dur-1) var(--aml-ease); }
+.capture:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--aml-primary) 55%, transparent), var(--aml-shadow-2); color: var(--aml-primary); }
+.capture input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--aml-text); font-size: var(--aml-size-md); user-select: text; }
+.capture input::placeholder { color: var(--aml-text-3); }
+.capture .hint { display: flex; align-items: center; gap: var(--aml-space-2); padding-right: var(--aml-space-2); font-size: var(--aml-size-xs); color: var(--aml-text-3); white-space: nowrap; }
+.toast { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 16; display: none; align-items: center; gap: var(--aml-space-2); padding: var(--aml-space-15) var(--aml-space-15) var(--aml-space-15) var(--aml-space-3); border-radius: var(--aml-radius-pill); background: var(--aml-surface); box-shadow: var(--aml-shadow-2); font-size: var(--aml-size-sm); white-space: nowrap; }
+.toast.on { display: flex; animation: arrive var(--aml-dur-2) var(--aml-ease); }
+.toast button { height: 22px; padding: 0 var(--aml-space-2); border: 0; border-radius: var(--aml-radius-pill); background: color-mix(in srgb, var(--aml-primary) 14%, transparent); color: var(--aml-primary); font-size: var(--aml-size-xs); font-weight: var(--aml-weight-medium); }
+
+/* ---- the inspector (the Context panel, on the Desk) ---- */
+.ctxscroll { flex: 1; min-height: 0; overflow: auto; padding: var(--aml-space-4) var(--aml-space-4) var(--aml-space-3); scrollbar-width: thin; }
+.ctxfoot { flex: none; display: flex; gap: var(--aml-space-2); padding: var(--aml-space-3) var(--aml-space-4); border-top: 1px solid color-mix(in srgb, var(--aml-text) 9%, transparent); }
+.who-is { display: flex; align-items: flex-start; gap: var(--aml-space-2); }
+.who-is .badge { width: 28px; height: 28px; margin-top: 1px; flex: none; border-radius: var(--aml-radius); display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--aml-primary) 13%, transparent); color: var(--aml-primary); }
+.who-is h2 { margin: 0; font-size: var(--aml-size-lg); font-weight: var(--aml-weight-semi); line-height: 1.25; }
+.who-is p { margin: 1px 0 0; font-size: var(--aml-size-xs); color: var(--aml-text-2); }
+.who-is .step { margin-left: auto; display: flex; }
+.who-is .step button { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--aml-radius-sm); background: transparent; color: var(--aml-text-2); }
+.who-is .step button:hover { background: color-mix(in srgb, var(--aml-text) 7%, transparent); }
+.sec { margin-top: var(--aml-space-4); }
+.sec > label, .sec > .l { display: flex; align-items: baseline; gap: var(--aml-space-2); margin-bottom: var(--aml-space-1); font-size: var(--aml-size-xs); font-weight: var(--aml-weight-semi); color: var(--aml-text-3); }
+.sec > .l span { margin-left: auto; font-weight: var(--aml-weight-normal); font-variant-numeric: tabular-nums; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--aml-space-2); }
+.f { width: 100%; padding: var(--aml-space-15) var(--aml-space-2); border: 0; border-radius: var(--aml-radius-sm); background: color-mix(in srgb, var(--aml-text) 5%, transparent); font-size: var(--aml-size-md); line-height: 1.4; user-select: text; }
+textarea.f { display: block; resize: none; min-height: 58px; }
+select.f { appearance: none; height: var(--aml-row); padding-right: 22px; background-image: var(--chev); background-repeat: no-repeat; background-position: right 6px center; background-size: 12px; }
+.f:focus { outline: 2px solid color-mix(in srgb, var(--aml-primary) 55%, transparent); outline-offset: 0; background: var(--aml-surface); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--aml-space-15); }
+.chip { display: inline-flex; align-items: center; gap: var(--aml-space-15); height: 24px; padding: 0 10px 0 var(--aml-space-2); border: 0; border-radius: var(--aml-radius-pill); background: color-mix(in srgb, var(--aml-text) 6%, transparent); color: var(--aml-text-2); font-size: var(--aml-size-sm); }
+.chip:hover { background: color-mix(in srgb, var(--aml-text) 10%, transparent); color: var(--aml-text); }
+.chip.on { background: color-mix(in srgb, var(--aml-primary) 15%, transparent); color: var(--aml-text); font-weight: var(--aml-weight-medium); }
+.chip svg { color: var(--aml-text-3); } .chip.on svg { color: var(--aml-primary); }
+.chip .n { font-size: var(--aml-size-xs); color: var(--aml-text-3); font-variant-numeric: tabular-nums; }
+.text { padding: var(--aml-space-3) var(--aml-space-3); border-radius: var(--aml-radius); background: color-mix(in srgb, var(--aml-text) 3.5%, transparent); font-family: var(--aml-font-editor); font-size: var(--aml-size-lg); line-height: 1.55; max-height: 190px; overflow: auto; user-select: text; cursor: text; outline: 0; scrollbar-width: thin; }
+.text:focus { background: var(--aml-surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--aml-primary) 55%, transparent); }
+.text p { margin: 0 0 0.7em; } .text p:last-child { margin: 0; }
+.text .ph { color: var(--aml-text-3); font-family: var(--aml-font-ui); font-size: var(--aml-size-md); }
+.app.peek .text { max-height: none; min-height: 320px; font-size: var(--aml-reading-size); padding: var(--aml-space-6) var(--aml-space-8); background: transparent; }
+.app.peek .ctx .collapsible { display: none; }
+.strip { display: flex; gap: 3px; }
+.strip i { flex: 1; height: 18px; border-radius: var(--aml-radius-xs); background: color-mix(in srgb, var(--aml-text) 7%, transparent); }
+.strip i.on { background: var(--aml-primary); }
+.strip i.brk { margin-left: 5px; }
+.list { display: flex; flex-direction: column; }
+.li { display: flex; align-items: center; gap: var(--aml-space-15); height: var(--aml-row-sm); padding: 0 var(--aml-space-15); margin: 0 calc(-1 * var(--aml-space-15)); border: 0; border-radius: var(--aml-radius-sm); background: transparent; font-size: var(--aml-size-sm); text-align: left; }
+.li:hover { background: color-mix(in srgb, var(--aml-text) 6%, transparent); }
+.li .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.li .n { font-size: var(--aml-size-xs); color: var(--aml-text-3); font-variant-numeric: tabular-nums; }
+.li svg { color: var(--aml-text-3); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--aml-space-15); height: var(--aml-row); padding: 0 var(--aml-space-3); border: 0; border-radius: var(--aml-radius); background: color-mix(in srgb, var(--aml-text) 7%, transparent); font-size: var(--aml-size-sm); font-weight: var(--aml-weight-medium); white-space: nowrap; }
+.btn:hover { background: color-mix(in srgb, var(--aml-text) 11%, transparent); }
+.btn.pri { background: var(--aml-primary); color: var(--aml-surface); }
+.btn.pri:hover { background: color-mix(in srgb, var(--aml-primary) 88%, var(--aml-text)); }
+.btn.wide { flex: 1; }
+.btn kbd { font: inherit; font-weight: var(--aml-weight-normal); opacity: 1; color: color-mix(in srgb, currentColor 70%, transparent); }
+.note { font-size: var(--aml-size-sm); color: var(--aml-text-2); line-height: 1.45; margin: 0; }
+.swatches { display: flex; gap: var(--aml-space-2); }
+.swatches button { width: 22px; height: 22px; border: 0; border-radius: 50%; box-shadow: var(--aml-shadow-1); }
+.swatches button.on { box-shadow: 0 0 0 2px var(--aml-surface), 0 0 0 4px var(--aml-primary); }
+.ring { display: flex; align-items: center; gap: var(--aml-space-3); }
+.ring svg { width: 44px; height: 44px; flex: none; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 5; stroke: color-mix(in srgb, var(--aml-text) 8%, transparent); }
+.ring circle.v { stroke: var(--aml-accent); stroke-linecap: round; }
+.ring b { display: block; font-size: var(--aml-size-lg); font-weight: var(--aml-weight-semi); font-variant-numeric: tabular-nums; }
+.ring small { font-size: var(--aml-size-xs); color: var(--aml-text-2); }
+.bar { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--aml-space-2); align-items: center; margin-bottom: var(--aml-space-2); font-size: var(--aml-size-sm); }
+.bar .n { font-size: var(--aml-size-xs); color: var(--aml-text-3); font-variant-numeric: tabular-nums; }
+.bar .track { grid-column: 1 / -1; height: 4px; border-radius: var(--aml-radius-pill); background: color-mix(in srgb, var(--aml-text) 8%, transparent); overflow: hidden; }
+.bar .track i { display: block; height: 100%; border-radius: var(--aml-radius-pill); background: var(--aml-primary); }
+
+/* ---- status bar ---- */
+.status { display: flex; align-items: center; gap: var(--aml-space-3); padding: 0 var(--aml-space-3); border-top: 1px solid var(--aml-muted); font-size: var(--aml-size-xs); color: var(--aml-text-2); font-variant-numeric: tabular-nums; }
+.status .right { margin-left: auto; display: flex; align-items: center; gap: var(--aml-space-3); }
+.status .mock { display: flex; align-items: center; gap: var(--aml-space-15); padding-left: var(--aml-space-3); border-left: 1px solid var(--aml-muted); }
+
+/* ---- the Page: left exactly as it is; drawn here only to show the hand-over ---- */
+.page { display: none; position: absolute; inset: 0; overflow: auto; background: var(--aml-surface); }
+.page article { max-width: 640px; margin: 0 auto; padding: 72px var(--aml-space-6) 120px; font-family: var(--aml-font-editor); font-size: var(--aml-reading-size); line-height: 1.6; user-select: text; }
+.page h1 { font-size: var(--aml-size-2xl); margin: 0 0 var(--aml-space-6); font-weight: var(--aml-weight-semi); }
+.page p { margin: 0 0 1em; }
+.backhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: var(--aml-space-15) var(--aml-space-3); border-radius: var(--aml-radius-pill); background: var(--aml-surface); box-shadow: var(--aml-shadow-2); font-family: var(--aml-font-ui); font-size: var(--aml-size-sm); color: var(--aml-text-2); display: none; }
+.app[data-layout="page"] .panel, .app[data-layout="page"] .centre, .app[data-layout="page"] .lenses, .app[data-layout="page"] .tools { display: none; }
+.app[data-layout="page"] .page, .app[data-layout="page"] .backhint { display: block; }
+.app[data-layout="page"] .tabs { display: flex; }
+
+/* ---- width: 13-inch, the default, and a large display ---- */
+@media (max-width: 1360px) {
+  :root { --nav-w: 216px; --ctx-w: 296px; }
+  .seg.lensseg button { padding: 0 var(--aml-space-2); }
+  .capture .hint .long { display: none; }
+}
+@media (max-width: 1180px) { .seg.lensseg button span { display: none; } }
+@media (min-width: 1800px) { :root { --nav-w: 264px; --ctx-w: 380px; } .text { max-height: 340px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-layout="desk" data-lens="board">
+
+  <header class="topbar">
+    <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span class="wordmark" title="AML"><svg height="17" width="20" viewBox="37 98 942 803" fill="currentColor" role="img" aria-label="AML"><path d="M261.3,108.0 L306.1,108.0 Q325.0,108.0 332.0,125.6 L389.6,269.1 Q404.0,305.0 365.3,305.0 L337.6,305.0 Q318.0,305.0 311.3,286.6 L299.3,253.8 Q284.0,212.0 269.0,254.0 L223.4,381.7 Q218.0,397.0 234.2,397.0 L237.8,397.0 Q254.0,397.0 254.0,413.2 L254.0,441.0 Q254.0,469.0 226.0,469.0 L209.7,469.0 Q190.0,469.0 183.4,487.6 L143.6,598.4 Q137.0,617.0 117.3,617.0 L87.5,617.0 Q47.0,617.0 61.5,579.2 L235.1,126.0 Q242.0,108.0 261.3,108.0Z"/><path d="M305.0,328.0 L397.1,328.0 Q416.0,328.0 423.0,345.6 L490.8,514.7 Q515.0,575.0 542.2,516.0 L621.5,344.3 Q629.0,328.0 646.9,328.0 L673.0,328.0 Q709.0,328.0 693.7,360.6 L538.6,691.9 Q531.0,708.0 513.2,708.0 L496.2,708.0 Q479.0,708.0 471.2,692.6 L407.6,566.4 Q359.0,470.0 359.0,578.0 L359.0,682.0 Q359.0,710.0 331.0,710.0 L305.0,710.0 Q277.0,710.0 277.0,682.0 L277.0,356.0 Q277.0,328.0 305.0,328.0Z"/><path d="M737.0,419.8 L737.0,784.0 Q737.0,812.0 765.0,812.0 L941.0,812.0 Q969.0,812.0 969.0,840.0 L969.0,863.0 Q969.0,891.0 941.0,891.0 L679.0,891.0 Q651.0,891.0 651.0,863.0 L651.0,519.2 Q651.0,513.0 653.6,507.4 L698.3,411.3 Q737.0,328.0 737.0,419.8Z"/></svg></span>
+    <button class="ib" id="navToggle" aria-pressed="true" title="Browser (⇧⌘E)" aria-label="Browser"></button>
+    <button class="scope" id="scope" title="The Salt Road — choose a Project, or the whole Folio"></button>
+    <div class="tabs" id="tabs"></div>
+    <div class="grow"></div>
+    <div class="seg lensseg lenses" id="lenses" role="group" aria-label="Lens"></div>
+    <div class="seg" id="layout" role="group" aria-label="Layout" title="Layout (⇧⌘L)">
+      <button data-layout="desk" aria-pressed="true">Desk</button><button data-layout="page" aria-pressed="false">Page</button>
+    </div>
+    <button class="ib" id="mode" title="Appearance (⇧⌘M)">Auto</button>
+    <button class="ib" id="settings" title="Settings (⌘,)" aria-label="Settings"></button>
+    <button class="kbd" title="Commands (⌘K)">⌘K</button>
+    <button class="ib" id="ctxToggle" aria-pressed="true" title="Context (⇧⌘I)" aria-label="Context"></button>
+  </header>
+
+  <nav class="pathbar" id="pathbar" aria-label="Breadcrumb"></nav>
+
+  <div class="body">
+    <aside class="panel nav" aria-label="Browser">
+      <div class="find" id="find"></div>
+      <div class="navscroll" id="nav"></div>
+    </aside>
+
+    <main class="centre" id="centre">
+      <div id="lens"></div>
+      <div class="toast" id="toast"></div>
+      <form class="capture" id="capture" autocomplete="off">
+        <span id="capIcon" style="display:inline-flex"></span>
+        <input id="capInput" type="text" placeholder="New idea" aria-label="New idea">
+        <span class="hint" id="capHint"></span>
+      </form>
+    </main>
+
+    <aside class="panel ctx" aria-label="Context">
+      <div class="ctxscroll" id="ctx"></div>
+      <div class="ctxfoot" id="ctxfoot"></div>
+    </aside>
+
+    <div class="page" id="page"><article id="article"></article></div>
+    <div class="backhint">⇧⌘L returns to the Desk, on this card</div>
+  </div>
+
+  <footer class="status" id="status"></footer>
+</div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ icons: a drawn 16px stroke set */
+const P = {
+  panelLeft: "M2.4 3.9a1.5 1.5 0 0 1 1.5-1.5h8.2a1.5 1.5 0 0 1 1.5 1.5v8.2a1.5 1.5 0 0 1-1.5 1.5H3.9a1.5 1.5 0 0 1-1.5-1.5zM6.6 2.4v11.2",
+  panelRight: "M2.4 3.9a1.5 1.5 0 0 1 1.5-1.5h8.2a1.5 1.5 0 0 1 1.5 1.5v8.2a1.5 1.5 0 0 1-1.5 1.5H3.9a1.5 1.5 0 0 1-1.5-1.5zM9.4 2.4v11.2",
+  chevronLeft: "m9.8 3.6-4 4.4 4 4.4", chevronRight: "m6.2 3.6 4 4.4-4 4.4", chevronDown: "m3.6 6.2 4.4 4 4.4-4",
+  plus: "M8 3.4v9.2M3.4 8h9.2", search: "M11.2 7.2a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM10.1 10.1 13.6 13.6",
+  folder: "M2.2 4.5a1.5 1.5 0 0 1 1.5-1.5h2.2l1.4 1.6h5a1.5 1.5 0 0 1 1.5 1.5v5.4a1.5 1.5 0 0 1-1.5 1.5H3.7a1.5 1.5 0 0 1-1.5-1.5z",
+  file: "M3.6 3.1a1 1 0 0 1 1-1h3.9l3.5 3.6v7.2a1 1 0 0 1-1 1H4.6a1 1 0 0 1-1-1zM8.4 2.2v3.6h3.6",
+  home: "M2.4 7.1 8 2.4l5.6 4.7M4.1 6.2v6.3a1 1 0 0 0 1 1h5.8a1 1 0 0 0 1-1V6.2",
+  book: "M8 4.2C6.8 3.2 5.2 2.8 3.2 3v9c2-.2 3.6.2 4.8 1.2 1.2-1 2.8-1.4 4.8-1.2V3c-2-.2-3.6.2-4.8 1.2zM8 4.2v9",
+  settings: "M2.4 4.4h2.2M7.8 4.4h5.8M7.8 4.4a1.6 1.6 0 1 0-3.2 0 1.6 1.6 0 1 0 3.2 0M2.4 8h6.6M12.2 8h1.4M12.2 8a1.6 1.6 0 1 0-3.2 0 1.6 1.6 0 1 0 3.2 0M2.4 11.6h2.2M7.8 11.6h5.8M7.8 11.6a1.6 1.6 0 1 0-3.2 0 1.6 1.6 0 1 0 3.2 0",
+  fit: "M2.6 5.8V3.6a1 1 0 0 1 1-1h2.2M10.2 2.6h2.2a1 1 0 0 1 1 1v2.2M13.4 10.2v2.2a1 1 0 0 1-1 1h-2.2M5.8 13.4H3.6a1 1 0 0 1-1-1v-2.2",
+  // New for the Desk — the same grid, stroke and caps as src/app/icons.tsx.
+  board: "M2.4 3h5v3.8h-5zM8.6 9.2h5V13h-5zM7.4 4.9h2.3a1.4 1.4 0 0 1 1.4 1.4v2.9",
+  corkboard: "M2.6 2.6h4.4V7H2.6zM9 2.6h4.4V7H9zM2.6 9H7v4.4H2.6zM9 9h4.4v4.4H9z",
+  threads: "M2.4 4.2h6.8M11.6 4.2h2M2.4 8h2.6M7.4 8h6.2M2.4 11.8h8.6",
+  person: "M8 7.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8zM3.4 13.4c.5-2.4 2.3-3.8 4.6-3.8s4.1 1.4 4.6 3.8",
+  table: "M2.6 3.4h10.8v9.2H2.6zM2.6 6.5h10.8M2.6 9.5h10.8M6.4 3.4v9.2",
+  place: "M8 14s4.2-3.9 4.2-7.3a4.2 4.2 0 0 0-8.4 0C3.8 10.1 8 14 8 14zM8 8.2a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+  faction: "M3.6 13.6V2.8M3.6 3.2h8.4l-1.7 2.6 1.7 2.6H3.6",
+  item: "M8 2.6l5 5.4-5 5.4L3 8z",
+  link: "M3.2 12.8 12.4 3.6M7.2 3.4h5.4v5.4",
+  frame: "M3.6 2.6h8.8a1 1 0 0 1 1 1v8.8a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1V3.6a1 1 0 0 1 1-1zM5.4 5.4h2.4",
+  idea: "M5.2 9.6A4 4 0 1 1 10.8 9.6c-.6.6-.9 1.1-.9 1.8H6.1c0-.7-.3-1.2-.9-1.8zM6.4 13.6h3.2",
+  eye: "M1.8 8s2.3-4.2 6.2-4.2S14.2 8 14.2 8 11.9 12.2 8 12.2 1.8 8 1.8 8zM8 9.8a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z",
+  check: "m3.4 8.4 3 3 6.2-6.6",
+};
+const ic = (n, small) => `<svg class="i${small ? " s" : ""}" viewBox="0 0 16 16" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const $ = (id) => document.getElementById(id);
+const num = (n) => n.toLocaleString("en-AU");
+
+/* ------------------------------------------------------------------ the sample Project */
+const STATUS = { idea: "var(--card-purple)", outline: "var(--card-blue)", drafting: "var(--card-green)", revised: "var(--card-amber)" };
+const THREAD = { "Main plot": "var(--aml-primary)", "The debt": "var(--aml-accent)", "Tomas": "var(--card-purple)" };
+const KIND_ICON = { Character: "person", Place: "place", Faction: "faction", Item: "item" };
+
+function sample() {
+  return {
+    title: "The Salt Road", target: 90000, today: 412,
+    parts: [
+      { id: "p1", name: "Part one — The Flats" },
+      { id: "p2", name: "Part two — The Crossing" },
+      { id: "p3", name: "Part three — Harrow" },
+    ],
+    docs: [
+      { id: "d01", part: "p1", title: "01 Arrival", syn: "She reaches the salt flats at dusk.", status: "revised", label: "Scene", words: 2140, threads: ["Main plot"],
+        text: ["The flats went on past where the light gave out, and she walked into them anyway.", "Behind her the road had already closed, the way a road does when nobody means to come back along it."] },
+      { id: "d02", part: "p1", title: "02 The road", syn: "Three days east, and the water runs out on the second.", status: "drafting", label: "Scene", words: 2860, threads: ["Main plot", "Tomas"],
+        text: ["Three days east, and the water ran out on the second.", "Tomas said nothing about it. He had a way of saying nothing that Mara had learned to read like weather."] },
+      { id: "d03", part: "p1", title: "03 The well-keeper", syn: "Old Ine trades water for a promise Mara cannot keep.", status: "drafting", label: "Scene", words: 1420, threads: ["The debt", "Tomas"],
+        text: ["Old Ine kept the only well between the Flats and Harrow, and she kept it the way other people keep a grudge.", "“Water’s a loan,” she said. “Everything out here is.”"] },
+      { id: "d04", part: "p2", title: "04 Salt", syn: "What the lake left behind is worth more than the crossing costs.", status: "revised", label: "Scene", words: 3310, threads: ["Main plot"],
+        text: ["What the lake left behind was worth more than the crossing cost.", "That was the arithmetic everyone on the Flats did, and nearly everyone got wrong."] },
+      { id: "d05", part: "p2", title: "05 The ledger", syn: "Mara finds her father’s name in the Guild’s book.", status: "drafting", label: "Scene", words: 1180, threads: ["The debt"],
+        text: ["The ledger was heavier than a book had any right to be.", "Mara found the page by the smell of it — salt and lamp-oil — and then she found the name, in the Salt Guild’s narrow hand, and under it a sum nobody could pay in one lifetime."] },
+      { id: "d06", part: "p2", title: "06 Night market", syn: "A buyer who knows too much about the debt.", status: "outline", label: "Scene", words: 640, threads: ["The debt"],
+        text: ["Harrow’s night market sold everything twice: once to you, once to whoever was watching you buy it."] },
+      { id: "d07", part: "p3", title: "07 The toll", syn: "The Guild wants the debt paid in kind.", status: "outline", label: "Scene", words: 930, threads: ["Main plot", "The debt"],
+        text: ["The Salt Guild did not want coin. Coin could be found."] },
+      { id: "d08", part: "p3", title: "08 What Tomas knew", syn: "Tomas was there the night of the harbour fire.", status: "idea", label: "Reveal", words: 0, threads: ["Tomas"], text: [] },
+      { id: "d09", part: "p3", title: "09 Harbour fire", syn: "Harrow, twenty years ago. The fire that made the debt.", status: "idea", label: "Flashback", words: 0, threads: [], text: [] },
+    ],
+    threads: ["Main plot", "The debt", "Tomas"],
+    bible: [
+      { id: "b-mara", kind: "Character", name: "Mara", fields: { Role: "Salt-runner, 27", Wants: "To clear her father’s name" }, text: ["Walks like someone counting steps. Never drinks first."] },
+      { id: "b-tomas", kind: "Character", name: "Tomas", fields: { Role: "Guide; her father’s friend", Wants: "To not be asked about Harrow" }, text: ["Says nothing the way other people lie."] },
+      { id: "b-ine", kind: "Character", name: "Old Ine", fields: { Role: "The well-keeper", Wants: "What she is owed" }, text: [] },
+      { id: "b-flats", kind: "Place", name: "The Flats", fields: { Region: "East of Harrow", Known_for: "Salt, and nothing else" }, text: ["Four days across with water. Two without."] },
+      { id: "b-harrow", kind: "Place", name: "Harrow", fields: { Region: "The harbour", Known_for: "The fire" }, text: [] },
+      { id: "b-guild", kind: "Faction", name: "The Salt Guild", fields: { Holds: "Every debt on the Flats" }, text: [] },
+      { id: "b-ledger", kind: "Item", name: "The ledger", fields: { Held_by: "The Salt Guild" }, text: [] },
+    ],
+    // Read from the text, never recorded (bible::Matcher): mentions of each bible Note per document.
+    seen: {
+      "b-mara": { d01: 12, d02: 18, d03: 9, d04: 21, d05: 8, d06: 4, d07: 5 },
+      "b-tomas": { d02: 6, d03: 14, d06: 3, d08: 1 },
+      "b-ine": { d03: 7 },
+      "b-flats": { d01: 5, d02: 2, d04: 6 },
+      "b-harrow": { d06: 2, d07: 4, d09: 1 },
+      "b-guild": { d05: 6, d06: 1, d07: 5 },
+      "b-ledger": { d05: 9, d07: 2 },
+    },
+    boards: ["Act two — what if", "Mara and Tomas", "Quest map"],
+    board: {
+      frames: [
+        { name: "The debt", x: 20, y: 44, w: 440, h: 392 },
+        { name: "Night market", x: 480, y: 44, w: 224, h: 300 },
+      ],
+      cards: [
+        { id: "b-mara", x: 44, y: 84 }, { id: "b-guild", x: 262, y: 84 },
+        { id: "i1", idea: true, tone: "yellow", text: "What if Tomas already paid the debt — in Mara’s name?", x: 44, y: 170 },
+        { id: "d05", x: 248, y: 162 },
+        { id: "i2", idea: true, tone: "blue", text: "The Guild wants it paid in kind, not coin.", x: 44, y: 316 },
+        { id: "d07", x: 248, y: 308 },
+        { id: "d06", x: 498, y: 84 },
+        { id: "i3", idea: true, tone: "orange", text: "The buyer is Guild. He lets her win.", x: 508, y: 232 },
+        { id: "b-tomas", x: 520, y: 384 },
+        { id: "i4", idea: true, tone: "green", text: "Salt as currency — who mints it?", x: 262, y: 468 },
+        { id: "i5", idea: true, tone: "yellow", text: "Mara burns the ledger?", x: 44, y: 476 },
+      ],
+      edges: [
+        { from: "b-mara", to: "b-guild", label: "owes" },
+        { from: "i1", to: "d05" }, { from: "d05", to: "d06", label: "leads to" },
+        { from: "b-tomas", to: "i3", label: "knows him" }, { from: "i2", to: "d07" },
+        { from: "i3", to: "d06" }, { from: "d05", to: "d07" },
+      ],
+    },
+  };
+}
+function dayOne() {
+  return { title: "Untitled Project", target: 0, today: 0, parts: [], docs: [], threads: [], bible: [], seen: {}, boards: [], board: { frames: [], cards: [], edges: [] } };
+}
+
+/* ------------------------------------------------------------------ state: per device, never in the Folio */
+let D = sample();
+const S = { lens: "board", sel: [], layout: "desk", peek: false, pan: { x: 0, y: 0 }, colourBy: "status", mode: "system", fresh: null, seq: 10, data: "sample" };
+
+const doc = (id) => D.docs.find((d) => d.id === id);
+const bib = (id) => D.bible.find((b) => b.id === id);
+const idea = (id) => D.board.cards.find((c) => c.idea && c.id === id);
+const part = (id) => D.parts.find((p) => p.id === id);
+const kindOf = (id) => (!id ? null : id.startsWith("t:") ? "thread" : doc(id) ? "doc" : bib(id) ? "bible" : idea(id) ? "idea" : null);
+const one = () => (S.sel.length === 1 ? S.sel[0] : null);
+const isSel = (id) => S.sel.includes(id);
+const onBoard = (id) => D.board.cards.some((c) => c.id === id);
+const titleOf = (id) => { const k = kindOf(id); return k === "doc" ? doc(id).title : k === "bible" ? bib(id).name : k === "idea" ? idea(id).text : k === "thread" ? id.slice(2) : ""; };
+const totalWords = () => D.docs.reduce((n, d) => n + d.words, 0);
+
+const LENSES = [
+  { id: "board", label: "Board", icon: "board" },
+  { id: "corkboard", label: "Corkboard", icon: "corkboard" },
+  { id: "threads", label: "Threads", icon: "threads" },
+  { id: "appearances", label: "Appearances", icon: "person" },
+  { id: "outliner", label: "Outliner", icon: "table" },
+];
+
+/* ------------------------------------------------------------------ chrome */
+function renderChrome() {
+  const app = $("app");
+  app.dataset.lens = S.lens; app.dataset.layout = S.layout;
+  app.classList.toggle("peek", S.peek && S.layout === "desk");
+  $("navToggle").innerHTML = ic("panelLeft"); $("ctxToggle").innerHTML = ic("panelRight"); $("settings").innerHTML = ic("settings");
+  $("scope").innerHTML = `${ic("book", true)}<span>${esc(D.title)}</span><span class="chev">${ic("chevronDown", true)}</span>`;
+  $("lenses").innerHTML = LENSES.map((l, i) => `<button data-lens="${l.id}" aria-pressed="${S.lens === l.id}" title="${l.label} (⌘${i + 1})">${ic(l.icon, true)}<span>${l.label}</span></button>`).join("");
+  document.querySelectorAll("#layout button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layout === S.layout)));
+  $("mode").textContent = { system: "Auto", paper: "Paper", ink: "Ink" }[S.mode];
+  $("find").innerHTML = `${ic("search", true)}<span>Find in this Project</span><kbd>⌘F</kbd>`;
+  $("capIcon").innerHTML = ic("plus");
+  $("capInput").placeholder = S.lens === "board" ? "New idea" : `New idea — goes to the Board`;
+  $("capHint").innerHTML = one() && onBoard(one()) && S.lens === "board"
+    ? `<span><kbd>↩</kbd> add</span><span class="long"><kbd>⇥</kbd> add, linked to ${esc(short(titleOf(one())))}</span>`
+    : `<span><kbd>↩</kbd> add</span>`;
+
+  // The path bar: where you are on the left, the lens's own controls on the right.
+  const lens = LENSES.find((l) => l.id === S.lens);
+  const sepv = `<span class="sep">${ic("chevronRight", true)}</span>`;
+  let trail, tools = "";
+  if (S.layout === "page") {
+    const d = doc(one()) || D.docs[4] || null;
+    trail = `<button class="crumb">${ic("home", true)}Writing</button>${sepv}<button class="crumb">${esc(D.title)}</button>` +
+      (d ? `${sepv}<button class="crumb">${esc(part(d.part).name)}</button>${sepv}<button class="crumb here">${esc(d.title)}</button>` : "");
+  } else {
+    trail = `<button class="crumb">${ic("home", true)}Writing</button>${sepv}<button class="crumb">${esc(D.title)}</button>${sepv}<button class="crumb here">${lens.label}</button>`;
+    if (S.lens === "board" && D.boards.length) trail += `${sepv}<button class="crumb here" title="Choose a Board, or make one">${esc(D.boards[0])}<span class="sep">${ic("chevronDown", true)}</span></button>`;
+    if (S.lens === "outliner") trail += `${sepv}<button class="crumb here" title="Choose a View">Documents<span class="sep">${ic("chevronDown", true)}</span></button>`;
+    if (S.lens === "board") tools = `<button class="tool" title="Link the selection (⌘L)">${ic("link", true)}Link <kbd>⌘L</kbd></button><button class="tool" title="Frame the selection (⌥⌘G)">${ic("frame", true)}Frame</button><button class="tool" title="Show everything (⌘0)">${ic("fit", true)}100%</button>`;
+    if (S.lens === "corkboard" || S.lens === "threads") {
+      const used = [...new Set(D.docs.map((d) => d.status))];
+      tools = `<span class="lab">Colour by</span><div class="seg small" id="colourBy">${["status", "label", "none"].map((c) => `<button data-c="${c}" aria-pressed="${S.colourBy === c}">${c[0].toUpperCase() + c.slice(1)}</button>`).join("")}</div>` +
+        (S.colourBy === "status" ? `<span class="key">${used.map((s) => `<span><i class="dot" style="background:${STATUS[s]}"></i>${s}</span>`).join("")}</span>` : "");
+    }
+    if (S.lens === "appearances") tools = `<span class="lab">Columns</span><div class="seg small"><button aria-pressed="true">Documents</button><button aria-pressed="false">Parts</button></div>`;
+    if (S.lens === "outliner") tools = `<button class="tool">${ic("table", true)}Columns</button>`;
+  }
+  $("pathbar").innerHTML = trail + `<span class="tools">${tools}</span>`;
+
+  // The Page's tabs, only drawn to show the hand-over.
+  const d = doc(one()) || D.docs[4];
+  $("tabs").innerHTML = d ? `<button class="tab">02 The road</button><button class="tab on">${esc(d.title)}</button><button class="tab">Mara</button>` : "";
+
+  // Status bar: the Project's own figures where a note's would be.
+  const tw = totalWords(); const pct = D.target ? Math.round((tw / D.target) * 100) : 0;
+  let what = "Nothing selected";
+  if (S.sel.length > 1) what = `${S.sel.length} selected`;
+  else if (one()) { const k = kindOf(one()); what = k === "doc" ? `${doc(one()).title} · ${num(doc(one()).words)} words` : k === "idea" ? "An idea, not yet a Note" : titleOf(one()); }
+  $("status").innerHTML = `<span>${num(tw)}${D.target ? ` of ${num(D.target)}` : ""} words${D.target ? ` · ${pct}%` : ""}</span>${D.today ? `<span>+${num(D.today)} today</span>` : ""}<span>${esc(what)}</span>
+    <span class="right"><span>${ic("check", true)} Saved</span><span>0.6.1</span>
+    <span class="mock"><span>Mockup data</span><span class="seg small" id="dataSeg"><button data-d="sample" aria-pressed="${S.data === "sample"}">The Salt Road</button><button data-d="empty" aria-pressed="${S.data === "empty"}">Day one</button></span></span></span>`;
+}
+const short = (s) => (s.length > 18 ? s.slice(0, 17) + "…" : s);
+
+/* ------------------------------------------------------------------ the navigator */
+function renderNav() {
+  let h = "";
+  const row = (id, icon, label, cls, extra) => `<div class="row ${cls || ""} ${isSel(id) ? "sel" : ""}" data-sel="${id}" data-drag="1">${ic(icon, true)}<span class="t">${esc(label)}</span>${extra || ""}</div>`;
+  h += `<div class="sect"><span>Binder</span><button title="Add a part or a document">${ic("plus", true)}</button></div>`;
+  if (!D.parts.length) h += `<p class="navempty">No documents yet.</p><button class="navadd">${ic("plus", true)}Part</button><button class="navadd">${ic("plus", true)}Document</button>`;
+  for (const p of D.parts) {
+    h += `<div class="row head">${ic("folder", true)}<span class="t">${esc(p.name)}</span><span class="n">${num(D.docs.filter((d) => d.part === p.id).reduce((n, d) => n + d.words, 0))}</span></div>`;
+    for (const d of D.docs.filter((x) => x.part === p.id)) h += row(d.id, "file", d.title, "d1", `<i class="dot" title="${d.status}" style="background:${STATUS[d.status]}"></i>`);
+  }
+  h += `<div class="sect"><span>Story bible</span><button title="Add to the story bible">${ic("plus", true)}</button></div>`;
+  if (!D.bible.length) h += `<button class="navadd">${ic("plus", true)}Add a Story Bible</button>`;
+  for (const k of ["Character", "Place", "Faction", "Item"]) {
+    const list = D.bible.filter((b) => b.kind === k);
+    if (!list.length) continue;
+    for (const b of list) h += row(b.id, KIND_ICON[k], b.name, "", `<span class="n">${Object.keys(D.seen[b.id] || {}).length}</span>`);
+  }
+  h += `<div class="sect"><span>Boards</span><button title="New Board">${ic("plus", true)}</button></div>`;
+  if (!D.boards.length) h += `<p class="navempty">The first idea you add makes one.</p>`;
+  D.boards.forEach((b, i) => { h += `<div class="row ${i === 0 && S.lens === "board" ? "here" : ""}" data-lensgo="board">${ic("board", true)}<span class="t">${esc(b)}</span></div>`; });
+  h += `<div class="sect"><span>Views</span><button title="New View">${ic("plus", true)}</button></div>`;
+  if (D.docs.length) {
+    h += `<div class="row ${S.lens === "outliner" ? "here" : ""}" data-lensgo="outliner">${ic("table", true)}<span class="t">Documents</span><span class="n">${D.docs.length}</span></div>`;
+    h += `<div class="row">${ic("table", true)}<span class="t">Cast</span><span class="n">3</span></div><div class="row">${ic("table", true)}<span class="t">status: idea</span><span class="n">2</span></div>`;
+  } else h += `<p class="navempty">None yet.</p>`;
+  $("nav").innerHTML = h;
+}
+
+/* ------------------------------------------------------------------ lenses */
+function renderLens() {
+  const el = $("lens");
+  if (S.lens === "board") return renderBoard(el);
+  if (!D.docs.length) { el.innerHTML = `<div class="empty"><h2>Nothing to lay out yet</h2><p>${LENSES.find((l) => l.id === S.lens).label} arranges the documents in the Binder. Add a part or a document in the Browser, or start on the Board.</p></div>`; return; }
+  if (S.lens === "corkboard") el.innerHTML = `<div class="scroll">${corkboard()}</div>`;
+  if (S.lens === "threads") el.innerHTML = `<div class="scroll">${threadsLens()}</div>`;
+  if (S.lens === "appearances") el.innerHTML = `<div class="scroll">${appearances()}</div>`;
+  if (S.lens === "outliner") el.innerHTML = `<div class="scroll">${outliner()}</div>`;
+}
+
+function boardCard(c) {
+  const cls = `${isSel(c.id) ? "sel-ring" : ""} ${S.fresh === c.id ? "new" : ""}`;
+  const at = `style="left:${c.x}px;top:${c.y}px" data-card="${c.id}" data-sel="${c.id}"`;
+  if (c.idea) return `<div class="bc idea tone-${c.tone} ${cls}" ${at}>${esc(c.text)}</div>`;
+  const d = doc(c.id);
+  if (d) return `<div class="bc doc ${cls}" ${at}><div class="ttl"><i class="dot" style="background:${STATUS[d.status]}"></i>${esc(d.title)}</div><div class="syn">${esc(d.syn)}</div><div class="meta">${esc(part(d.part).name.split(" — ")[0])} · ${d.status}</div></div>`;
+  const b = bib(c.id);
+  return `<div class="bc bible ${cls}" ${at}><span class="av">${ic(KIND_ICON[b.kind])}</span><span><b>${esc(b.name)}</b><small>${b.kind}</small></span></div>`;
+}
+function renderBoard(el) {
+  const B = D.board;
+  if (!B.cards.length) {
+    el.innerHTML = `<div class="empty"><h2>Start anywhere</h2><p>Type an idea and press Return. It lands here as a card you can move, link and group — and turn into a Note when it has earned one.</p>
+      <div class="hint"><span><kbd>↩</kbd> add an idea</span><span><kbd>⇥</kbd> add one linked to the last</span><span><kbd>⌥⌘N</kbd> make it a Note</span></div></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="scroll" id="boardView" style="overflow:hidden;padding:0"><div class="world" id="world" style="transform:translate(${S.pan.x}px,${S.pan.y}px)">
+    ${B.frames.map((f) => `<div class="frame" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px"><b>${esc(f.name)}</b></div>`).join("")}
+    <svg class="edges" id="edges"><defs>
+      <marker id="ah" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path class="ah" d="M0.5 0.8 7 4 0.5 7.2z"/></marker>
+      <marker id="ahh" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path class="ahh" d="M0.5 0.8 7 4 0.5 7.2z"/></marker>
+    </defs><g id="edgeG"></g></svg>
+    <div id="elabels"></div>
+    ${B.cards.map(boardCard).join("")}
+  </div></div>`;
+  drawEdges();
+}
+function rectOf(id) { const e = document.querySelector(`[data-card="${id}"]`); return e ? { x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight } : null; }
+function clip(r, to) {
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = to.x - cx, dy = to.y - cy;
+  if (!dx && !dy) return { x: cx, y: cy };
+  const s = Math.min((r.w / 2 + 5) / Math.abs(dx || 1e-6), (r.h / 2 + 5) / Math.abs(dy || 1e-6));
+  return { x: cx + dx * s, y: cy + dy * s };
+}
+function drawEdges() {
+  const g = $("edgeG"); if (!g) return;
+  let paths = "", labels = "";
+  for (const e of D.board.edges) {
+    const a = rectOf(e.from), b = rectOf(e.to); if (!a || !b) continue;
+    const ca = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, cb = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    const p = clip(a, cb), q = clip(b, ca);
+    const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1, bend = Math.min(18, len * 0.09);
+    const c = { x: (p.x + q.x) / 2 - (dy / len) * bend, y: (p.y + q.y) / 2 + (dx / len) * bend };
+    const hot = isSel(e.from) || isSel(e.to);
+    paths += `<path class="e ${hot ? "hot" : ""}" d="M${p.x.toFixed(1)} ${p.y.toFixed(1)}Q${c.x.toFixed(1)} ${c.y.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}" marker-end="url(#${hot ? "ahh" : "ah"})"/>`;
+    if (e.label) labels += `<span class="elabel" style="left:${(0.25 * p.x + 0.5 * c.x + 0.25 * q.x).toFixed(1)}px;top:${(0.25 * p.y + 0.5 * c.y + 0.25 * q.y).toFixed(1)}px">${esc(e.label)}</span>`;
+  }
+  g.innerHTML = paths; $("elabels").innerHTML = labels;
+}
+
+function colourOf(d) { return S.colourBy === "status" ? STATUS[d.status] : S.colourBy === "label" ? ({ Scene: "var(--card-teal)", Reveal: "var(--card-salmon)", Flashback: "var(--card-blue)" })[d.label] : "transparent"; }
+function corkboard() {
+  return D.parts.map((p) => {
+    const list = D.docs.filter((d) => d.part === p.id);
+    return `<section class="part"><h3>${esc(p.name)}<small>${num(list.reduce((n, d) => n + d.words, 0))} words</small></h3><div class="cards">${list.map((d) =>
+      `<div class="card ${isSel(d.id) ? "sel-ring" : ""}" data-sel="${d.id}" style="--c:${colourOf(d)}"><div class="ttl">${esc(d.title)}</div><div class="syn">${esc(d.syn)}</div>
+        <div class="foot"><span class="pill">${esc(d.label)}</span><span class="pill"><i class="dot" style="width:6px;height:6px;background:${STATUS[d.status]}"></i>${d.status}</span><span class="w">${d.words ? num(d.words) : "—"}</span></div></div>`).join("")}
+      <button class="addcard" title="Name it; Return makes the next">${ic("plus", true)}Card</button></div></section>`;
+  }).join("");
+}
+function threadsLens() {
+  const lanes = [...D.threads, null];
+  let h = `<div class="grid" style="grid-template-columns: 168px repeat(${D.parts.length}, minmax(150px, 1fr))"><div></div>${D.parts.map((p) => `<div class="colhead">${esc(p.name)}</div>`).join("")}`;
+  for (const t of lanes) {
+    const on = D.docs.filter((d) => (t ? d.threads.includes(t) : d.threads.length === 0));
+    const partsOn = D.parts.map((p) => on.filter((d) => d.part === p.id));
+    const present = partsOn.filter((l) => l.length).length;
+    const first = partsOn.findIndex((l) => l.length);
+    const id = t ? `t:${t}` : "";
+    h += `<div class="rule"></div><div class="lane ${t && isSel(id) ? "sel" : ""}" ${t ? `data-sel="${id}"` : ""}><b><i class="dot" style="background:${t ? THREAD[t] : "var(--aml-muted)"}"></i>${esc(t || "No thread")}</b><small>${t ? `in ${present} of ${D.parts.length} parts` : `${on.length} ${on.length === 1 ? "document" : "documents"}`}</small></div>`;
+    partsOn.forEach((list, i) => {
+      const gap = t && !list.length && first !== -1 && i > first;
+      h += `<div class="cell ${gap ? "gap" : ""}">${gap ? "missing here" : list.map((d) => `<div class="mini ${isSel(d.id) ? "sel-ring" : ""}" data-sel="${d.id}"><i class="dot" style="background:${S.colourBy === "none" ? "var(--aml-muted)" : colourOf(d)}"></i><span class="t">${esc(d.title)}</span></div>`).join("")}</div>`;
+    });
+  }
+  return h + `</div><div style="margin:12px 8px 0"><button class="tool" style="color:var(--aml-primary)">${ic("plus", true)}Thread</button></div>`;
+}
+function appearances() {
+  let h = `<table class="ap"><thead><tr><th></th>${D.parts.map((p) => `<th class="grp pl" colspan="${D.docs.filter((d) => d.part === p.id).length}">${esc(p.name.split(" — ")[0])}</th>`).join("")}</tr><tr><th></th>`;
+  let prev = null;
+  const pl = (d) => { const first = d.part !== prev; prev = d.part; return first ? "pl" : ""; };
+  h += D.docs.map((d) => `<th class="doc ${pl(d)} ${isSel(d.id) ? "selcol" : ""}"><button data-sel="${d.id}" title="${esc(d.title)}">${esc(d.title)}</button></th>`).join("") + `</tr></thead><tbody>`;
+  for (const k of ["Character", "Place", "Faction", "Item"]) {
+    const list = D.bible.filter((b) => b.kind === k); if (!list.length) continue;
+    h += `<tr class="kind"><th colspan="${D.docs.length + 1}">${k}s</th></tr>`;
+    for (const b of list) {
+      prev = null;
+      h += `<tr class="${isSel(b.id) ? "selrow" : ""}"><th class="who"><button data-sel="${b.id}">${ic(KIND_ICON[k], true)}${esc(b.name)}</button></th>` + D.docs.map((d) => {
+        const n = (D.seen[b.id] || {})[d.id] || 0; const s = n ? Math.min(16, 6 + Math.sqrt(n) * 2.3) : 0;
+        return `<td class="${pl(d)} ${isSel(d.id) ? "selcol" : ""}" title="${n ? `${b.name} is named ${n} times in ${d.title}` : ""}">${n ? `<i style="width:${s.toFixed(1)}px;height:${s.toFixed(1)}px"></i>` : ""}</td>`;
+      }).join("") + `</tr>`;
+    }
+  }
+  return h + `</tbody></table>`;
+}
+function outliner() {
+  let h = `<table class="ol"><thead><tr><th>Title</th><th>Synopsis</th><th>Status</th><th>Label</th><th>Threads</th><th class="num">Words</th></tr></thead><tbody>`;
+  for (const p of D.parts) {
+    h += `<tr class="grp"><td colspan="6">${esc(p.name)}</td></tr>`;
+    for (const d of D.docs.filter((x) => x.part === p.id))
+      h += `<tr class="${isSel(d.id) ? "sel" : ""}" data-sel="${d.id}"><td style="font-weight:var(--aml-weight-medium)">${esc(d.title)}</td><td class="syn">${esc(d.syn)}</td><td><i class="dot" style="background:${STATUS[d.status]}"></i>${d.status}</td><td>${esc(d.label)}</td><td>${esc(d.threads.join(", ") || "—")}</td><td class="num">${d.words ? num(d.words) : "—"}</td></tr>`;
+  }
+  return h + `</tbody></table>`;
+}
+
+/* ------------------------------------------------------------------ the inspector: one body per kind of selection */
+function renderCtx() {
+  const id = one(), k = kindOf(id);
+  let h = "", foot = "";
+  const notHere = (what) => (S.lens === "board" && D.board.cards.length && !onBoard(id) ? `<div class="sec"><p class="note">${what} is not on this Board.</p><div style="margin-top:8px"><button class="btn" data-act="place">${ic("plus", true)}Place it here</button></div></div>` : "");
+  const textSec = (paras, words, ph) => `<div class="sec"><div class="l">Text<span>${words != null ? `${num(words)} words` : ""}</span></div><div class="text" contenteditable="true" spellcheck="false">${paras.length ? paras.map((p) => `<p>${esc(p)}</p>`).join("") : `<p class="ph">${ph}</p>`}</div></div>`;
+
+  if (S.sel.length > 1) {
+    const docs = S.sel.filter((x) => kindOf(x) === "doc").map(doc);
+    h = `<div class="who-is"><span class="badge">${ic("corkboard")}</span><div><h2>${S.sel.length} selected</h2><p>${docs.length ? `${num(docs.reduce((n, d) => n + d.words, 0))} words in ${docs.length} ${docs.length === 1 ? "document" : "documents"}` : "Cards on this Board"}</p></div></div>
+      <div class="sec"><div class="list">${S.sel.map((x) => `<button class="li" data-sel="${x}">${ic(kindOf(x) === "doc" ? "file" : kindOf(x) === "bible" ? KIND_ICON[bib(x).kind] : kindOf(x) === "thread" ? "threads" : "idea", true)}<span class="t">${esc(titleOf(x))}</span></button>`).join("")}</div></div>
+      ${docs.length ? `<div class="sec two"><div><label>Status</label><select class="f"><option>Mixed</option><option>idea</option><option>outline</option><option>drafting</option><option>revised</option></select></div><div><label>Label</label><select class="f"><option>Mixed</option><option>Scene</option><option>Reveal</option></select></div></div>
+      <div class="sec"><div class="l">Threads — put all of them on</div><div class="chips">${D.threads.map((t) => `<button class="chip"><i class="dot" style="background:${THREAD[t]}"></i>${esc(t)}</button>`).join("")}</div></div>` : ""}
+      <div class="sec"><div class="l">Together</div><div class="chips"><button class="btn">${ic("link", true)}Link in order <kbd>⌘L</kbd></button><button class="btn">${ic("frame", true)}Frame <kbd>⌥⌘G</kbd></button></div></div>`;
+    foot = `<button class="btn wide" data-act="clear">Deselect <kbd>esc</kbd></button>`;
+  } else if (k === "doc") {
+    const d = doc(id), i = D.docs.indexOf(d), named = D.bible.filter((b) => (D.seen[b.id] || {})[id]);
+    h = `<div class="who-is"><span class="badge">${ic("file")}</span><div><h2>${esc(d.title)}</h2><p>${esc(part(d.part).name)} · ${i + 1} of ${D.docs.length}</p></div>
+        <div class="step"><button data-act="prev" title="Previous document (←)">${ic("chevronLeft", true)}</button><button data-act="next" title="Next document (→)">${ic("chevronRight", true)}</button></div></div>
+      ${notHere("This document")}
+      <div class="sec"><label for="syn">Synopsis</label><textarea class="f" id="syn" data-edit="syn">${esc(d.syn)}</textarea></div>
+      <div class="sec two collapsible"><div><label for="st">Status</label><select class="f" id="st" data-edit="status">${["idea", "outline", "drafting", "revised"].map((s) => `<option ${s === d.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+        <div><label for="lb">Label</label><select class="f" id="lb" data-edit="label">${["Scene", "Reveal", "Flashback"].map((s) => `<option ${s === d.label ? "selected" : ""}>${s}</option>`).join("")}</select></div></div>
+      <div class="sec collapsible"><div class="l">Threads</div><div class="chips">${D.threads.map((t) => `<button class="chip ${d.threads.includes(t) ? "on" : ""}" data-thread="${esc(t)}"><i class="dot" style="background:${THREAD[t]}"></i>${esc(t)}</button>`).join("")}</div></div>
+      <div class="sec collapsible"><div class="l">Named here</div><div class="chips">${named.length ? named.map((b) => `<button class="chip" data-sel="${b.id}">${ic(KIND_ICON[b.kind], true)}${esc(b.name)}<span class="n">${D.seen[b.id][id]}</span></button>`).join("") : `<p class="note">Nobody from the story bible yet.</p>`}</div></div>
+      ${textSec(d.text, d.words, "Not started. Write the first line here, or open it on the Page.")}`;
+    foot = `<button class="btn" data-act="peek" title="Peek (Space)">${ic("eye", true)}${S.peek ? "Less" : "Peek"} <kbd>space</kbd></button><button class="btn pri wide" data-act="open">Open on the Page <kbd>⌘↩</kbd></button>`;
+  } else if (k === "bible") {
+    const b = bib(id), seen = D.seen[id] || {}, inDocs = D.docs.filter((d) => seen[d.id]);
+    let prev = null;
+    h = `<div class="who-is"><span class="badge">${ic(KIND_ICON[b.kind])}</span><div><h2>${esc(b.name)}</h2><p>${b.kind} · Story bible</p></div></div>
+      ${notHere(esc(b.name))}
+      ${Object.entries(b.fields).map(([key, v]) => `<div class="sec"><label>${esc(key.replace("_", " "))}</label><input class="f" value="${esc(v)}"></div>`).join("")}
+      <div class="sec collapsible"><div class="l">Appearances<span>${inDocs.length} of ${D.docs.length} documents</span></div>
+        <div class="strip" title="One mark per document, in Binder order">${D.docs.map((d) => { const brk = prev && prev !== d.part; prev = d.part; return `<i class="${seen[d.id] ? "on" : ""} ${brk ? "brk" : ""}" title="${esc(d.title)}"></i>`; }).join("")}</div>
+        <div class="list" style="margin-top:8px">${inDocs.map((d) => `<button class="li" data-sel="${d.id}">${ic("file", true)}<span class="t">${esc(d.title)}</span><span class="n">${seen[d.id]}</span></button>`).join("")}</div></div>
+      ${textSec(b.text, null, "Notes about " + esc(b.name) + ".")}`;
+    foot = `<button class="btn" data-act="peek">${ic("eye", true)}${S.peek ? "Less" : "Peek"} <kbd>space</kbd></button><button class="btn pri wide" data-act="open">Open on the Page <kbd>⌘↩</kbd></button>`;
+  } else if (k === "thread") {
+    const t = id.slice(2), on = D.docs.filter((d) => d.threads.includes(t));
+    const present = D.parts.filter((p) => on.some((d) => d.part === p.id)).length;
+    let prev = null;
+    h = `<div class="who-is"><span class="badge" style="color:${THREAD[t]};background:color-mix(in srgb, ${THREAD[t]} 15%, transparent)">${ic("threads")}</span><div><h2>${esc(t)}</h2><p>A Thread · ${on.length} of ${D.docs.length} documents</p></div></div>
+      <div class="sec"><label>Name</label><input class="f" value="${esc(t)}"><p class="note" style="margin-top:6px">Renaming it renames it in every document that is on it.</p></div>
+      <div class="sec"><div class="l">Where it runs<span>in ${present} of ${D.parts.length} parts</span></div>
+        <div class="strip">${D.docs.map((d) => { const brk = prev && prev !== d.part; prev = d.part; return `<i class="${d.threads.includes(t) ? "on" : ""} ${brk ? "brk" : ""}" style="${d.threads.includes(t) ? `background:${THREAD[t]}` : ""}" title="${esc(d.title)}"></i>`; }).join("")}</div></div>
+      <div class="sec"><div class="l">Documents on it</div><div class="list">${on.map((d) => `<button class="li" data-sel="${d.id}">${ic("file", true)}<span class="t">${esc(d.title)}</span><span class="n">${d.status}</span></button>`).join("")}</div></div>`;
+    foot = `<button class="btn wide">Move lane up <kbd>⌥↑</kbd></button><button class="btn wide">Move lane down <kbd>⌥↓</kbd></button>`;
+  } else if (k === "idea") {
+    const c = idea(id);
+    const links = D.board.edges.filter((e) => e.from === id || e.to === id);
+    h = `<div class="who-is"><span class="badge">${ic("idea")}</span><div><h2>An idea</h2><p>On the Board · not yet a Note</p></div></div>
+      <div class="sec"><label for="it">What it says</label><textarea class="f" id="it" data-edit="ideatext" style="min-height:74px">${esc(c.text)}</textarea></div>
+      <div class="sec"><div class="l">Colour</div><div class="swatches">${["yellow", "blue", "green", "orange"].map((t) => `<button class="tone-${t} ${c.tone === t ? "on" : ""}" data-tone="${t}" aria-label="${t}"></button>`).join("")}</div></div>
+      <div class="sec"><div class="l">Linked to</div><div class="list">${links.length ? links.map((e) => { const o = e.from === id ? e.to : e.from; return `<button class="li" data-sel="${o}">${ic("link", true)}<span class="t">${esc(titleOf(o))}</span><span class="n">${e.from === id ? "to" : "from"}</span></button>`; }).join("") : `<p class="note">Nothing yet. Select two cards and press ⌘L.</p>`}</div></div>
+      <div class="sec"><div class="l">Make it a Note</div><p class="note" style="margin-bottom:8px">Its first line becomes the title and the rest its synopsis. The card stays where it is and becomes that Note’s card.</p>
+        <select class="f" id="dest">${D.parts.length ? "" : "<option>A document in the Binder</option>"}${D.parts.map((p) => `<option value="${p.id}">A document in ${esc(p.name)}</option>`).join("")}<option value="Character">A Character in the story bible</option><option value="Place">A Place in the story bible</option><option>A Note outside the Binder</option></select></div>`;
+    foot = `<button class="btn pri wide" data-act="promote">Make a Note <kbd>⌥⌘N</kbd></button>`;
+  } else {
+    // Nothing selected: the Project itself. This is where the Dashboard went.
+    const tw = totalWords(), frac = D.target ? Math.min(1, tw / D.target) : 0, C = 2 * Math.PI * 18;
+    const max = Math.max(1, ...D.parts.map((p) => D.docs.filter((d) => d.part === p.id).reduce((n, d) => n + d.words, 0)));
+    const st = ["idea", "outline", "drafting", "revised"].map((s) => [s, D.docs.filter((d) => d.status === s)]).filter(([, l]) => l.length);
+    h = `<div class="who-is"><span class="badge">${ic("book")}</span><div><h2>${esc(D.title)}</h2><p>${D.docs.length ? `Project · ${D.docs.length} ${D.docs.length === 1 ? "document" : "documents"} in ${D.parts.length} parts` : "Project · nothing in it yet"}</p></div></div>
+      <div class="sec"><div class="l">Goal</div>${D.target ? `<div class="ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle class="v" cx="22" cy="22" r="18" stroke-dasharray="${(C * frac).toFixed(1)} ${C.toFixed(1)}"/></svg><div><b>${num(tw)} of ${num(D.target)}</b><small>${num(D.target - tw)} words to go · +${num(D.today)} today</small></div></div>` : `<p class="note">No target yet. A target and a deadline are optional.</p>`}</div>
+      <div class="sec two"><div><label>Target words</label><input class="f" value="${D.target ? num(D.target) : ""}" placeholder="90,000"></div><div><label>Deadline</label><input class="f" placeholder="None"></div></div>
+      ${D.docs.length ? `<div class="sec"><div class="l">Where the words are</div>${D.parts.map((p) => { const w = D.docs.filter((d) => d.part === p.id).reduce((n, d) => n + d.words, 0); return `<div class="bar"><span>${esc(p.name)}</span><span class="n">${num(w)}</span><div class="track"><i style="width:${((w / max) * 100).toFixed(0)}%"></i></div></div>`; }).join("")}</div>
+      <div class="sec"><div class="l">By status</div><div class="list">${st.map(([s, l]) => `<button class="li" title="Show only these"><i class="dot" style="background:${STATUS[s]}"></i><span class="t">${s[0].toUpperCase() + s.slice(1)}</span><span class="n">${l.length} · ${num(l.reduce((n, d) => n + d.words, 0))} words</span></button>`).join("")}</div></div>
+      <div class="sec"><div class="l">Threads</div><div class="chips">${D.threads.map((t) => `<button class="chip" data-sel="t:${esc(t)}"><i class="dot" style="background:${THREAD[t]}"></i>${esc(t)}<span class="n">${D.docs.filter((d) => d.threads.includes(t)).length}</span></button>`).join("")}</div></div>`
+      : `<div class="sec"><p class="note">Nothing is made until you ask for it: no parts, no story bible, no Board. The first idea you type makes the first Board.</p></div>`}`;
+    foot = D.docs.length ? `<button class="btn wide">Compile…</button><button class="btn wide">Statistics</button>` : `<button class="btn wide">${ic("plus", true)}Add a Story Bible</button>`;
+  }
+  $("ctx").innerHTML = h; $("ctxfoot").innerHTML = foot; $("ctx").scrollTop = 0;
+}
+
+function renderPage() {
+  const d = doc(one()) || D.docs[4];
+  $("article").innerHTML = d ? `<h1>${esc(d.title.replace(/^\d+\s/, ""))}</h1>${(d.text.length ? d.text : ["…"]).map((p) => `<p>${esc(p)}</p>`).join("")}` : "";
+}
+function render() { renderChrome(); renderNav(); renderLens(); renderCtx(); renderPage(); S.fresh = null; }
+
+/* ------------------------------------------------------------------ behaviour */
+function select(id, add) {
+  if (!id) S.sel = [];
+  else if (add) S.sel = isSel(id) ? S.sel.filter((x) => x !== id) : [...S.sel, id];
+  else S.sel = [id];
+  if (S.sel.length !== 1 || kindOf(one()) === "thread" || kindOf(one()) === "idea") S.peek = false;
+  render();
+}
+function setLens(l) { S.lens = l; render(); }
+function toast(html) { const t = $("toast"); t.innerHTML = html; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 4200); }
+function applyMode() {
+  const dark = S.mode === "ink" || (S.mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  if (dark) document.documentElement.dataset.mode = "ink"; else delete document.documentElement.dataset.mode;
+}
+
+function addIdea(text, linked) {
+  const from = one() && onBoard(one()) ? one() : null;
+  const id = `i${S.seq++}`;
+  let x = 300 + (S.seq % 5) * 18, y = 560 + (S.seq % 5) * 14;
+  // The first card of a Board lands where you are looking.
+  if (!D.board.cards.length) { x = Math.round($("centre").clientWidth / 2 - 190); y = Math.round($("centre").clientHeight / 2 - 110); }
+  if (from && S.lens === "board") { const r = rectOf(from); if (r) { x = r.x + (linked ? r.w + 44 : 0); y = linked ? r.y : r.y + r.h + 16; } }
+  D.board.cards.push({ id, idea: true, tone: "yellow", text, x, y });
+  if (linked && from) D.board.edges.push({ from, to: id });
+  if (!D.boards.length) D.boards.push("Ideas");
+  S.fresh = id; S.sel = [id];
+  if (S.lens !== "board") toast(`Added to the Board <b>${esc(D.boards[0])}</b><button data-lensgo="board">Show</button>`);
+  render();
+  reveal(id);
+}
+// A card that lands out of sight brings the Board with it.
+function reveal(id) {
+  const v = $("boardView"), r = rectOf(id); if (!v || !r) return;
+  const pad = 28, right = r.x + r.w + S.pan.x - (v.clientWidth - pad), bottom = r.y + r.h + S.pan.y - (v.clientHeight - 72);
+  if (right > 0) S.pan.x -= right; if (bottom > 0) S.pan.y -= bottom;
+  if (r.x + S.pan.x < pad) S.pan.x = pad - r.x; if (r.y + S.pan.y < pad) S.pan.y = pad - r.y;
+  $("world").style.transition = "transform var(--aml-dur-3) var(--aml-ease)";
+  $("world").style.transform = `translate(${S.pan.x}px,${S.pan.y}px)`;
+  setTimeout(() => { if ($("world")) $("world").style.transition = ""; }, 260);
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-lens],[data-layout],[data-lensgo],[data-act],[data-thread],[data-tone],[data-c],[data-d],#mode,#navToggle,#ctxToggle");
+  if (!t) return;
+  if (t.id === "mode") { S.mode = { system: "paper", paper: "ink", ink: "system" }[S.mode]; applyMode(); return renderChrome(); }
+  if (t.id === "navToggle") { $("app").classList.toggle("nonav"); t.setAttribute("aria-pressed", String(!$("app").classList.contains("nonav"))); if (S.lens === "board") drawEdges(); return; }
+  if (t.id === "ctxToggle") { $("app").classList.toggle("noctx"); t.setAttribute("aria-pressed", String(!$("app").classList.contains("noctx"))); return; }
+  if (t.dataset.lensgo) { S.layout = "desk"; setLens(t.dataset.lensgo); if (one()) reveal(one()); return; }
+  if (t.dataset.lens && t.closest("#lenses")) return setLens(t.dataset.lens);
+  if (t.dataset.layout && t.closest("#layout")) { S.layout = t.dataset.layout; return render(); }
+  if (t.dataset.c) { S.colourBy = t.dataset.c; return render(); }
+  if (t.dataset.d) { S.data = t.dataset.d; D = t.dataset.d === "empty" ? dayOne() : sample(); S.sel = []; S.lens = "board"; S.peek = false; S.pan = { x: 0, y: 0 }; render(); if (S.data === "empty") $("capInput").focus(); return; }
+  if (t.dataset.thread) { const d = doc(one()), th = t.dataset.thread; d.threads = d.threads.includes(th) ? d.threads.filter((x) => x !== th) : D.threads.filter((x) => x === th || d.threads.includes(x)); return render(); }
+  if (t.dataset.tone) { idea(one()).tone = t.dataset.tone; return render(); }
+  const act = t.dataset.act;
+  if (act === "clear") return select(null);
+  if (act === "peek") { S.peek = !S.peek; return render(); }
+  if (act === "open") { S.layout = "page"; return render(); }
+  if (act === "prev" || act === "next") { const i = D.docs.indexOf(doc(one())) + (act === "next" ? 1 : -1); if (D.docs[i]) select(D.docs[i].id); return; }
+  if (act === "place") { D.board.cards.push({ id: one(), x: 500, y: 470 }); S.fresh = one(); return render(); }
+  if (act === "promote") {
+    const c = idea(one()), dest = $("dest").value, p = part(dest);
+    const id = p ? `d${S.seq++}` : `b-${S.seq++}`;
+    const title = c.text.split(/ — |[.?!]/)[0].trim();
+    if (p) D.docs.splice(D.docs.map((d) => d.part).lastIndexOf(p.id) + 1, 0, { id, part: p.id, title: title, syn: c.text, status: "idea", label: "Scene", words: 0, threads: [], text: [] });
+    else D.bible.push({ id, kind: dest === "Place" ? "Place" : "Character", name: title, fields: { Role: "" }, text: [c.text] });
+    for (const e of D.board.edges) { if (e.from === c.id) e.from = id; if (e.to === c.id) e.to = id; }
+    D.board.cards[D.board.cards.indexOf(c)] = { id, x: c.x, y: c.y };
+    S.sel = [id]; S.fresh = id; render();
+    toast(`Now a Note in <b>${esc(p ? p.name : "the story bible")}</b>`);
+  }
+});
+
+// Selecting: one click, anywhere a thing is shown. Shift or ⌘ adds to the selection.
+let drag = null;
+$("app").addEventListener("pointerdown", (e) => {
+  if (e.target.closest("input,textarea,select,[contenteditable],button:not([data-sel])")) return;
+  const s = e.target.closest("[data-sel]");
+  const card = e.target.closest("[data-card]");
+  if (card) {
+    const c = D.board.cards.find((x) => x.id === card.dataset.card);
+    if (!isSel(c.id) || e.shiftKey || e.metaKey) select(c.id, e.shiftKey || e.metaKey);
+    drag = { kind: "card", c, sx: e.clientX, sy: e.clientY, ox: c.x, oy: c.y, moved: false };
+    return;
+  }
+  if (s) return select(s.dataset.sel, e.shiftKey || e.metaKey);
+  if (e.target.closest("#boardView")) { drag = { kind: "pan", sx: e.clientX, sy: e.clientY, ox: S.pan.x, oy: S.pan.y, moved: false }; return; }
+  if (e.target.closest(".centre") && !e.target.closest(".capture,.toast")) select(null);
+});
+window.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  if (!drag.moved) return;
+  if (drag.kind === "card") {
+    drag.c.x = Math.round((drag.ox + dx) / 4) * 4; drag.c.y = Math.round((drag.oy + dy) / 4) * 4;
+    const el = document.querySelector(`[data-card="${drag.c.id}"]`); el.style.left = drag.c.x + "px"; el.style.top = drag.c.y + "px"; drawEdges();
+  } else { S.pan = { x: drag.ox + dx, y: drag.oy + dy }; $("world").style.transform = `translate(${S.pan.x}px,${S.pan.y}px)`; }
+});
+window.addEventListener("pointerup", () => { if (drag && drag.kind === "pan" && !drag.moved && S.sel.length) select(null); drag = null; });
+document.addEventListener("dblclick", (e) => { const s = e.target.closest("[data-sel]"); if (s && ["doc", "bible"].includes(kindOf(s.dataset.sel)) && !e.target.closest(".ctx")) { S.sel = [s.dataset.sel]; S.layout = "page"; render(); } });
+
+// What the inspector edits is the Note's own front matter; here it only updates the picture.
+$("ctx").addEventListener("input", (e) => {
+  const f = e.target.dataset.edit; if (!f) return;
+  if (f === "ideatext") idea(one()).text = e.target.value; else doc(one())[f] = e.target.value;
+  renderLens(); renderNav();
+});
+
+$("capture").addEventListener("submit", (e) => { e.preventDefault(); const v = $("capInput").value.trim(); if (!v) return; $("capInput").value = ""; addIdea(v, false); $("capInput").focus(); });
+$("capInput").addEventListener("keydown", (e) => {
+  if (e.key === "Tab" && $("capInput").value.trim()) { e.preventDefault(); const v = $("capInput").value.trim(); $("capInput").value = ""; addIdea(v, true); $("capInput").focus(); }
+  if (e.key === "Escape") { $("capInput").value = ""; $("capInput").blur(); }
+});
+
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.closest ? e.target.closest("input,textarea,select,[contenteditable]") : null;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.shiftKey && e.key.toLowerCase() === "l") { e.preventDefault(); S.layout = S.layout === "desk" ? "page" : "desk"; return render(); }
+  if (typing) { if (e.key === "Escape") e.target.blur(); return; }
+  if (S.layout !== "desk") return;
+  if (/^[1-5]$/.test(e.key) && !e.altKey) { e.preventDefault(); return setLens(LENSES[Number(e.key) - 1].id); }
+  if (e.key === "Escape") { if (S.peek) { S.peek = false; return render(); } return select(null); }
+  if (e.key === " " && one() && ["doc", "bible"].includes(kindOf(one()))) { e.preventDefault(); S.peek = !S.peek; return render(); }
+  if (e.key === "Enter" && mod && one() && ["doc", "bible"].includes(kindOf(one()))) { S.layout = "page"; return render(); }
+  if (["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(e.key) && !mod && !e.altKey) {
+    // The order every lens shares: the Binder's. (On the Board the real thing moves by direction.)
+    const order = S.lens === "board" ? D.board.cards.map((c) => c.id) : D.docs.map((d) => d.id);
+    if (!order.length) return;
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+    const i = one() ? order.indexOf(one()) : -1;
+    e.preventDefault();
+    return select(order[Math.max(0, Math.min(order.length - 1, i === -1 ? 0 : i + step))]);
+  }
+  // With nothing selected, typing is capturing.
+  if (e.key.length === 1 && !mod && !e.altKey && !S.sel.length) $("capInput").focus();
+});
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyMode);
+window.addEventListener("resize", () => { if (S.lens === "board") drawEdges(); });
+document.documentElement.style.setProperty("--chev", `url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="m3.6 6.2 4.4 4 4.4-4" fill="none" stroke="%23888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')`);
+applyMode();
+S.sel = ["d05"];
+render();
+</script>
+</body>
+</html>
