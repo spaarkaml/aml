@@ -10,12 +10,14 @@ import { getActiveEditor } from "@/features/editor/editorRef";
 import { insertFootnote } from "@/features/editor/footnotes";
 import { reformatNote } from "@/features/editor/reformat";
 import { useEditorStore } from "@/features/editor/store";
+import { listToNotes } from "@/features/editor/toNotes";
 import { useBrowserStore } from "@/features/folio/browserStore";
 import { activeDir, useFolioStore } from "@/features/folio/store";
 import { useGraphStore } from "@/features/graph/store";
 import { useHistoryStore } from "@/features/history/store";
 import { useIndexStore } from "@/features/index/store";
 import { useLayoutStore } from "@/features/layout/store";
+import { goBack, goForward, goToScreen } from "@/features/navigation/screens";
 import { useOutlineStore } from "@/features/outline/store";
 import { splitAtCursor } from "@/features/project/split";
 import { useProjectStore } from "@/features/project/store";
@@ -58,6 +60,9 @@ export const SHORTCUTS = {
   appearance: "mod+alt+,",
   overview: "mod+shift+h",
   graph: "mod+shift+g",
+  corkboard: "mod+shift+c",
+  threads: "mod+shift+t",
+  appearances: "mod+shift+a",
 } as const;
 
 function activeTab(): string | null {
@@ -110,7 +115,7 @@ const TAB_COMMANDS: Command[] = [
     group: "Note",
     shortcut: SHORTCUTS.back,
     global: true,
-    run: () => useTabsStore.getState().goBack(),
+    run: () => goBack(),
   },
   {
     id: "nav.forward",
@@ -118,7 +123,7 @@ const TAB_COMMANDS: Command[] = [
     group: "Note",
     shortcut: SHORTCUTS.forward,
     global: true,
-    run: () => useTabsStore.getState().goForward(),
+    run: () => goForward(),
   },
   ...Array.from({ length: 9 }, (_, i) => ({
     id: `tab.go.${i + 1}`,
@@ -180,6 +185,12 @@ const TAB_COMMANDS: Command[] = [
       const p = activeTab();
       if (p) void useFolioStore.getState().trash(p);
     },
+  },
+  {
+    id: "note.listToNotes",
+    title: "Turn List into Notes",
+    group: "Note",
+    run: () => void listToNotes(),
   },
   {
     id: "note.reformat",
@@ -469,30 +480,29 @@ export const SHELL_COMMANDS: Command[] = [
     id: "project.corkboard",
     title: "Project: Corkboard",
     group: "Project",
-    run: () => {
-      const project = useProjectStore.getState();
-      if (project.current) project.show("corkboard");
-    },
+    shortcut: SHORTCUTS.corkboard,
+    global: true,
+    run: () => void goToScreen("corkboard"),
   },
   {
     id: "project.threads",
     title: "Project: Threads",
     group: "Project",
-    run: () => {
-      const project = useProjectStore.getState();
-      if (project.current) project.show("threads");
-    },
+    shortcut: SHORTCUTS.threads,
+    global: true,
+    run: () => void goToScreen("threads"),
   },
   {
     // One command for both halves: it opens the story bible, and makes one the first time.
     id: "project.appearances",
     title: "Project: Story Bible and Appearances",
     group: "Project",
+    shortcut: SHORTCUTS.appearances,
+    global: true,
     run: () => {
       const project = useProjectStore.getState();
-      if (!project.current) return;
-      if (project.project?.bible) project.show("appearances");
-      else void project.addBible();
+      if (project.current && !project.project?.bible) void project.addBible();
+      else void goToScreen("appearances");
     },
   },
   {

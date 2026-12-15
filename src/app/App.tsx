@@ -10,6 +10,7 @@ import { Welcome } from "@/features/folio/Welcome";
 import { GraphScreen } from "@/features/graph/GraphScreen";
 import { HistoryScreen } from "@/features/history/HistoryScreen";
 import { RenameLinksDialog } from "@/features/links/RenameLinksDialog";
+import { watchScreens } from "@/features/navigation/screens";
 import { Overview } from "@/features/overview/Overview";
 import { ProjectScreen } from "@/features/project/ProjectScreen";
 import { useProjectStore } from "@/features/project/store";
@@ -35,6 +36,8 @@ export function App() {
   const viewOpen = useViewsStore((s) => s.view !== null);
   useFolioEvents();
   useTabsSync();
+  // Screens are places: Back returns to the one a note was opened from, Escape closes one.
+  useEffect(() => watchScreens(), []);
 
   useEffect(() => {
     commands.appInfo().then(setInfo);

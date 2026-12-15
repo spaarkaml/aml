@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useBoundingsStore } from "@/features/boundings/store";
+import { captureToToday } from "@/features/daily/capture";
 import { dayOfMonth, longDate, todayIso, weekdayShort, weekOf } from "@/features/daily/dates";
 import { useDailyStore } from "@/features/daily/store";
 import { useFolioStore } from "@/features/folio/store";
@@ -45,6 +46,8 @@ export function Overview() {
           {folio.noteCount.toLocaleString("en-AU")} {folio.noteCount === 1 ? "note" : "notes"}
         </p>
       </header>
+
+      <Capture />
 
       <section className={styles.section}>
         <h2 className={styles.title}>This week</h2>
@@ -200,6 +203,49 @@ export function Overview() {
         ) : null}
         <GraphCard />
       </div>
+    </div>
+  );
+}
+
+/**
+ * A thought, written down without going anywhere (WP-5.11): a line and Enter adds it to
+ * today's note, and the field is ready for the next one.
+ */
+function Capture() {
+  const [text, setText] = useState("");
+  const [added, setAdded] = useState<{ path: string; count: number } | null>(null);
+  const commit = async () => {
+    const thought = text;
+    if (!thought.trim()) return;
+    setText("");
+    const path = await captureToToday(thought);
+    if (path) setAdded((a) => ({ path, count: (a?.count ?? 0) + 1 }));
+    // Put back what could not be saved rather than losing it.
+    else setText(thought);
+  };
+  return (
+    <div className={styles.capture}>
+      <input
+        className={styles.captureField}
+        value={text}
+        placeholder="Capture a thought — Enter adds it to today's note"
+        aria-label="Capture a thought"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") void commit();
+        }}
+        data-testid="capture-input"
+      />
+      {added ? (
+        <button
+          type="button"
+          className={styles.captured}
+          onClick={() => openNoteAt(added.path, null)}
+          data-testid="capture-done"
+        >
+          {added.count === 1 ? "Added to today's note" : `${added.count} added to today's note`}
+        </button>
+      ) : null}
     </div>
   );
 }

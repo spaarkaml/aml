@@ -1091,7 +1091,9 @@ function mockAppearances(project: string) {
           .map((d) => {
             const text = notes.get(String(d.path))?.text ?? "";
             const body = text.replace(/^---\n[\s\S]*?\n---\n?/, "");
-            return { path: String(d.path), count: mockMentions(body, names) };
+            // The synopsis counts too: a chapter that is still a card already says who is in it.
+            const planned = `${mockFm(text, "synopsis")}\n${body}`;
+            return { path: String(d.path), count: mockMentions(planned, names) };
           })
           .filter((d) => d.count > 0),
       };

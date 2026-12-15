@@ -1,8 +1,11 @@
 import { create } from "zustand";
 import { commandRegistry } from "@/features/commands/registry";
+import { nowTime, todayIso } from "@/features/daily/dates";
 import { useEditorStore } from "@/features/editor/store";
 import { describeFolioError } from "@/features/folio/errors";
+import { useFolioStore } from "@/features/folio/store";
 import { useProjectStore } from "@/features/project/store";
+import { useTemplatesStore } from "@/features/templates/store";
 import { useTypesStore } from "@/features/types/store";
 import { commands, type View, type ViewRows } from "@/ipc";
 import { defaultColumns, nameFor } from "./view";
@@ -26,6 +29,10 @@ interface ViewsState {
   /** Runs a query in the open View without saving it — what typing in the query field does. */
   preview: (query: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** Runs the open View again: the Folio changed, and the table should say what it says now. */
+  rerun: () => Promise<void>;
+  /** Makes a note of `type` called `name` in `dir`, from that Type's Template; it is a new row. */
+  addRow: (type: string, dir: string, name: string) => Promise<string | null>;
   /** Writes one cell to the note's front matter and shows what the table now says. */
   setCell: (path: string, key: string, value: string) => Promise<void>;
 }
@@ -149,6 +156,40 @@ export const useViewsStore = create<ViewsState>((set, get) => ({
       ...(s.view?.id === id ? { view: null, rows: null } : {}),
     }));
     syncCommands(r.data);
+  },
+
+  rerun: async () => {
+    const current = get().view;
+    if (!current) return;
+    const result = await rowsFor(current);
+    if (get().view?.id === current.id) set(result);
+  },
+
+  addRow: async (type, dir, name) => {
+    const clean = name.trim().replace(/[/\\]/g, "-");
+    if (!clean) return null;
+    const path = dir ? `${dir}/${clean}.md` : `${clean}.md`;
+    // The Template that declares this Type, whatever it is called: a Type is `chapter` and
+    // its Template may be `Chapter.md`.
+    const templates = useTemplatesStore.getState().list;
+    const template =
+      templates.find((t) => (t.noteType ?? "").toLowerCase() === type) ??
+      templates.find((t) => t.name.toLowerCase() === type);
+    const made = await commands.noteFromTemplate(path, template?.name ?? type, {
+      title: clean,
+      date: todayIso(),
+      time: nowTime(),
+    });
+    if (made.status === "error") {
+      set({ error: describeFolioError(made.error) });
+      return null;
+    }
+    // With no Template the note starts empty; it is still a note of that Type, and has to
+    // say so or it would not be in the View it was added to.
+    if (!template) await commands.viewCellWrite(path, "type", type);
+    await useFolioStore.getState().refreshTree();
+    await get().rerun();
+    return path;
   },
 
   setCell: async (path, key, value) => {

@@ -4,6 +4,7 @@ import { useHistoryStore } from "@/features/history/store";
 import { useEditorMenuStore } from "./contextMenu";
 import { reformatNote } from "./reformat";
 import { useEditorStore } from "./store";
+import { listToNotes } from "./toNotes";
 
 /**
  * The editor's right-click menu: the way into the diagram editor (WP-7.1), and into the note's
@@ -24,6 +25,8 @@ export function EditorMenu() {
   };
   // Pasted markdown arrives as plain paragraphs; this is the way to make it formatting again.
   const reformat: MenuItem = { label: "Reformat from markdown", run: () => void reformatNote() };
+  // A brainstormed list is ideas; this makes a note of each, and in a Project a card.
+  const toNotes: MenuItem = { label: "Turn list into notes", run: () => void listToNotes() };
   const items: MenuItem[] = isSvg
     ? [
         {
@@ -41,6 +44,11 @@ export function EditorMenu() {
       ];
 
   return (
-    <ContextMenu x={menu.x} y={menu.y} items={[...items, reformat, history]} onClose={close} />
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      items={[...items, toNotes, reformat, history]}
+      onClose={close}
+    />
   );
 }

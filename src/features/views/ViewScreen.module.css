@@ -144,6 +144,19 @@
   cursor: default;
 }
 
+.newName {
+  flex: none;
+  width: 22ch;
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
 .add:hover:not(:disabled) {
   color: var(--aml-text);
 }

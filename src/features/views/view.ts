@@ -104,3 +104,30 @@ export function nameFor(query: string): string {
   const q = query.trim();
   return q ? (q.length > 40 ? `${q.slice(0, 40)}…` : q) : "Untitled view";
 }
+
+export interface NewRow {
+  /** The Type a new note of this View has, which is also the Template it is made from. */
+  type: string;
+  /** The folder it goes in: the View's own `path:` when it has one, else the top level. */
+  dir: string;
+}
+
+/**
+ * What adding a row to a View means. A View that asks for one Type can make a note of that
+ * Type — the *Cast* can gain a character — and one that also names a folder puts it there.
+ * `folders` is every folder in the Folio: a `<path>/<type>` folder is used when there is
+ * one, which is how a story bible keeps its characters apart from its places. A View that
+ * asks for no Type, or for two, has no one thing a new row could be, and offers none.
+ */
+export function newRowFor(query: string, folders: string[]): NewRow | null {
+  const types = [...query.matchAll(/(?:^|\s)type:("?)([^\s"]+)\1/gi)].map((m) => m[2] ?? "");
+  if (types.length !== 1 || !types[0] || /(?:^|\s)(or|-type:)/i.test(query)) return null;
+  const type = types[0].toLowerCase();
+  const path = /(?:^|\s)path:(?:"([^"]+)"|(\S+))/i.exec(query);
+  const base = (path?.[1] ?? path?.[2] ?? "").replace(/\/+$/, "");
+  if (!base) return { type, dir: "" };
+  // `path:` matches anywhere in a note's path; only a real folder is somewhere to put one.
+  if (!folders.includes(base)) return null;
+  const typed = `${base}/${type}`;
+  return { type, dir: folders.includes(typed) ? typed : base };
+}

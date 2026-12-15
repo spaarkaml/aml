@@ -2,11 +2,32 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/icons";
 import { useEditorStore } from "@/features/editor/store";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
+import { useFolioStore } from "@/features/folio/store";
 import { useProjectStore } from "@/features/project/store";
 import { openNoteAt } from "@/features/quickopen/store";
+import type { TreeNode } from "@/ipc";
 import { useViewsStore } from "./store";
 import styles from "./ViewScreen.module.css";
-import { BUILT_IN, cellText, columnLabel, isEditable, isNumeric, nextSort, sortOf } from "./view";
+import {
+  BUILT_IN,
+  cellText,
+  columnLabel,
+  isEditable,
+  isNumeric,
+  newRowFor,
+  nextSort,
+  sortOf,
+} from "./view";
+
+/** Every folder in the Folio, as paths: where a new row of a View could go. */
+function foldersIn(tree: TreeNode[], out: string[] = []): string[] {
+  for (const node of tree) {
+    if (node.kind !== "folder") continue;
+    out.push(node.path);
+    foldersIn(node.children, out);
+  }
+  return out;
+}
 
 /** How long the query field waits after a keystroke before running what is in it. */
 const PREVIEW_MS = 250;
@@ -27,6 +48,8 @@ export function ViewScreen() {
   const close = useViewsStore((s) => s.close);
   const remove = useViewsStore((s) => s.remove);
   const setCell = useViewsStore((s) => s.setCell);
+  const addRow = useViewsStore((s) => s.addRow);
+  const tree = useFolioStore((s) => s.tree);
   const notePath = useEditorStore((s) => s.path);
   const projectScreen = useProjectStore((s) => s.screen);
 
@@ -35,6 +58,7 @@ export function ViewScreen() {
   const [editing, setEditing] = useState<{ path: string; key: string } | null>(null);
   const [adding, setAdding] = useState<{ x: number; y: number } | null>(null);
   const [armed, setArmed] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // A different View is a different query; the field follows the View, not the other way.
@@ -43,6 +67,7 @@ export function ViewScreen() {
     setQuery(view?.query ?? "");
     setEditing(null);
     setArmed(false);
+    setNewName(null);
   }, [view?.id]);
 
   // Opening a note, or a Project screen, is how you leave: the page can show one thing.
@@ -71,6 +96,9 @@ export function ViewScreen() {
     wordsAt === -1
       ? null
       : (rows?.rows ?? []).reduce((sum, r) => sum + (Number(r.cells[wordsAt]?.[0]) || 0), 0);
+
+  // A View of one Type can gain a note of that Type: the Cast can gain a character.
+  const newRow = newRowFor(view.query, foldersIn(tree));
 
   const typeQuery = (text: string) => {
     setQuery(text);
@@ -178,10 +206,45 @@ export function ViewScreen() {
             if (e.key === "Enter") commitQuery();
           }}
           placeholder="type:character  status:draft  tag:todo  path:Thesis…"
+          // A View that asks nothing yet is waiting for exactly this field.
+          // biome-ignore lint/a11y/noAutofocus: a new View has nothing else to do first
+          autoFocus={view.query === ""}
           aria-label="View query"
           spellCheck={false}
           data-testid="view-query"
         />
+        {newRow && newName !== null ? (
+          <input
+            className={styles.newName}
+            value={newName}
+            // biome-ignore lint/a11y/noAutofocus: the field appears because the user asked for it
+            autoFocus
+            placeholder={`Name of the ${newRow.type}`}
+            aria-label={`Name of the new ${newRow.type}`}
+            onChange={(e) => setNewName(e.target.value)}
+            onBlur={() => setNewName(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setNewName(null);
+              if (e.key !== "Enter") return;
+              const name = newName;
+              // Stays open and empty: several in a row is several names and several Enters.
+              setNewName("");
+              if (name.trim()) void addRow(newRow.type, newRow.dir, name);
+            }}
+            data-testid="view-new-name"
+          />
+        ) : newRow ? (
+          <button
+            type="button"
+            className={styles.add}
+            onClick={() => setNewName("")}
+            title={`A new ${newRow.type}${newRow.dir ? ` in ${newRow.dir}` : ""}, from its Template`}
+            data-testid="view-new-row"
+          >
+            <Icon name="plus" size={13} />
+            {columnLabel(newRow.type)}
+          </button>
+        ) : null}
         <button
           type="button"
           className={styles.add}

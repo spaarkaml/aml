@@ -1,8 +1,36 @@
 import { useState } from "react";
 import { Icon } from "@/app/icons";
 import { useEditorStore } from "@/features/editor/store";
+import { useProjectStore } from "@/features/project/store";
+import { useSettingsStore } from "@/features/settings/store";
 import styles from "./BoundingPrompt.module.css";
 import { useBoundingsStore } from "./store";
+
+const DISMISSED_KEY = "aml.boundingPrompt.dismissed";
+const MAX_DISMISSED = 500;
+
+/** The notes this device has been told "not now" about. Per device, and never in the Folio. */
+function dismissedPaths(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * True when a note already has somewhere it belongs without a Bounding: a Project's notes are
+ * found through the Project, Daily notes through the calendar, and a Template is not a note
+ * to be found at all. Asking about those was the prompt at its most tiresome — it sat over
+ * every chapter and every character of a book that was already in one place.
+ */
+export function hasAHome(path: string, projects: string[], dailyFolder: string): boolean {
+  if (path.startsWith("_templates/")) return true;
+  const daily = (dailyFolder.trim() || "journal").replace(/\/+$/, "");
+  if (path.startsWith(`${daily}/`)) return true;
+  return projects.some((p) => path.startsWith(`${p}/`));
+}
 
 /**
  * A note that belongs to no Bounding is a note you will not find again by any route except
@@ -15,11 +43,30 @@ export function BoundingPrompt() {
   const boundings = useBoundingsStore((s) => s.list);
   const add = useBoundingsStore((s) => s.add);
   const show = useBoundingsStore((s) => s.show);
-  // Dismissing holds the note it applies to, so opening another one asks again by itself.
-  const [dismissed, setDismissed] = useState<string | null>(null);
+  const projects = useProjectStore((s) => s.list);
+  const dailyFolder = useSettingsStore((s) => s.dailyFolder);
+  // "Not now" is remembered: a note dismissed once used to ask again every time it was opened.
+  const [dismissed, setDismissed] = useState<string[]>(dismissedPaths);
+  const dismiss = (note: string) => {
+    const next = [note, ...dismissed.filter((p) => p !== note)].slice(0, MAX_DISMISSED);
+    setDismissed(next);
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable: it is remembered for this sitting only */
+    }
+  };
 
   if (!path || boundings.length === 0) return null;
-  if (dismissed === path) return null;
+  if (dismissed.includes(path)) return null;
+  if (
+    hasAHome(
+      path,
+      projects.map((p) => p.path),
+      dailyFolder,
+    )
+  )
+    return null;
   if (boundings.some((b) => b.notes.includes(path))) return null;
 
   return (
@@ -60,7 +107,7 @@ export function BoundingPrompt() {
       <button
         type="button"
         className={styles.close}
-        onClick={() => setDismissed(path)}
+        onClick={() => dismiss(path)}
         title="Not now"
         aria-label="Dismiss"
       >

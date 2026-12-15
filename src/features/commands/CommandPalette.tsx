@@ -13,6 +13,39 @@ function useCommands(): Command[] {
 
 const label = (c: Command) => `${c.group ? `${c.group}: ` : ""}${c.title}`;
 
+const RECENT_KEY = "aml.palette.recent";
+const MAX_RECENT = 6;
+
+/** The commands run most recently from the palette, newest first. Per device. */
+function recentIds(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function remember(id: string): void {
+  try {
+    const next = [id, ...recentIds().filter((x) => x !== id)].slice(0, MAX_RECENT);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable: the palette simply has no memory */
+  }
+}
+
+/**
+ * With nothing typed, the commands you ran lately lead: a palette is mostly used for the
+ * same handful of things, and an alphabetical list makes you type for each of them again.
+ */
+export function withRecentFirst(all: Command[], recent: string[]): Command[] {
+  const lead = recent
+    .map((id) => all.find((c) => c.id === id))
+    .filter((c): c is Command => c !== undefined);
+  return [...lead, ...all.filter((c) => !lead.includes(c))];
+}
+
 export function CommandPalette() {
   const open = usePaletteStore((s) => s.open);
   const setOpen = usePaletteStore((s) => s.setOpen);
@@ -21,7 +54,13 @@ export function CommandPalette() {
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = useMemo(() => fuzzyFilter(query, all, label), [query, all]);
+  // Read when the palette opens, not on every keystroke.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `open` is the signal to re-read
+  const recent = useMemo(() => recentIds(), [open]);
+  const results = useMemo(
+    () => (query.trim() ? fuzzyFilter(query, all, label) : withRecentFirst(all, recent)),
+    [query, all, recent],
+  );
 
   // Reset on close, never on open: an effect that clears the query after the palette has
   // rendered can land after the first keystrokes and wipe them.
@@ -45,7 +84,10 @@ export function CommandPalette() {
     setOpen(false);
     // Run after React has unmounted the palette so a command that focuses the editor
     // is not immediately blurred by the input going away.
-    if (cmd) setTimeout(() => cmd.run(), 0);
+    if (cmd) {
+      remember(cmd.id);
+      setTimeout(() => cmd.run(), 0);
+    }
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

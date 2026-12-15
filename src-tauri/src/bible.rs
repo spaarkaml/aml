@@ -2,7 +2,7 @@
 //! ordinary notes beside the manuscript — and where each of them turns up in it.
 //!
 //! Appearances are *read*, not recorded. A bible note appears in a document when the
-//! document's text names it: its title, its file name or one of its `aliases`, as a whole
+//! document's text — or its card's synopsis, for a chapter still only planned — names it: its title, its file name or one of its `aliases`, as a whole
 //! word, in the case it is written in. Nobody links a character's name every time it occurs
 //! in prose, and a `characters:` list on every scene is bookkeeping that is wrong the first
 //! time the scene is rewritten; the manuscript already says who is in it. A `[[link]]` to the
@@ -208,8 +208,12 @@ impl Folio {
             let Ok(note) = self.read_note(path) else {
                 continue;
             };
-            let mut found: Vec<(usize, u32)> =
-                matcher.count(body_of(&note.text)).into_iter().collect();
+            // The synopsis counts as well as the text. A chapter that is still only a card
+            // already says who is in it, and planning is when you most need to see that; the
+            // rest of the front matter stays out, so `pov: Tom` is still not Tom on the page.
+            let synopsis = crate::front_matter::get_key(&note.text, crate::project::SYNOPSIS_KEY);
+            let text = format!("{synopsis}\n{}", body_of(&note.text));
+            let mut found: Vec<(usize, u32)> = matcher.count(&text).into_iter().collect();
             found.sort();
             for (i, count) in found {
                 rows[i].documents.push(AppearanceCount {
@@ -394,7 +398,11 @@ mod tests {
             )
             .unwrap();
         folio
-            .write_note("Book/02.md", "Nobody here.\n", None)
+            .write_note(
+                "Book/02.md",
+                "---\nsynopsis: Tom waits at the ford.\n---\n\nNobody here.\n",
+                None,
+            )
             .unwrap();
         folio
             .write_note("Book/03.md", "Tom and Anna.\n", None)
@@ -428,8 +436,8 @@ mod tests {
         );
         assert_eq!(
             seen(1),
-            vec![("Book/03.md".to_string(), 1)],
-            "pov: Tom in front matter is not Tom on the page"
+            vec![("Book/02.md".to_string(), 1), ("Book/03.md".to_string(), 1)],
+            "a synopsis that names Tom counts; pov: Tom in front matter does not"
         );
     }
 

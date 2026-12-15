@@ -1,0 +1,195 @@
+/* The open note as its Project sees it (WP-5.11). A section of the Context panel, so it is
+   dense and quiet: the page beside it is what is being worked on. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-2);
+  padding: var(--aml-space-1) var(--aml-space-3) var(--aml-space-3);
+  font-size: var(--aml-size-sm);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-05);
+}
+
+.where {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--aml-text-2);
+}
+
+.project {
+  font-weight: var(--aml-weight-medium);
+  color: var(--aml-text);
+}
+
+.note {
+  margin: 0;
+  color: var(--aml-text-3);
+  line-height: 1.45;
+}
+
+.step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--aml-row-sm);
+  height: var(--aml-row-sm);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text-2);
+  cursor: default;
+}
+
+.step:hover:not(:disabled) {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.step:disabled {
+  opacity: 0.35;
+}
+
+.field,
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-05);
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--aml-space-2);
+}
+
+.label {
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+}
+
+.input,
+.area {
+  width: 100%;
+  font: inherit;
+  color: var(--aml-text);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-highlight);
+}
+
+.input {
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+}
+
+.area {
+  padding: var(--aml-space-1) var(--aml-space-2);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aml-space-1);
+}
+
+/* A thread is on or off for this document; the filled ones are the ones it is on. */
+.chip {
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  border: 0;
+  border-radius: var(--aml-radius-pill);
+  background: var(--aml-highlight);
+  color: var(--aml-text-2);
+  cursor: default;
+  transition:
+    background var(--aml-dur-1) var(--aml-ease),
+    color var(--aml-dur-1) var(--aml-ease);
+}
+
+.chip:hover {
+  color: var(--aml-text);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--aml-primary);
+  color: var(--aml-bg);
+}
+
+.mentions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aml-space-1);
+}
+
+.mention {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  max-width: 100%;
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-primary);
+  box-shadow: var(--aml-shadow-1);
+  cursor: default;
+}
+
+.mention:hover {
+  background: var(--aml-highlight);
+}
+
+.mentionName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.count {
+  color: var(--aml-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aml-space-1);
+  padding-top: var(--aml-space-1);
+}
+
+.jump {
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-surface);
+  color: var(--aml-text-2);
+  box-shadow: var(--aml-shadow-1);
+  cursor: default;
+}
+
+.jump:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}

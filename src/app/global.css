@@ -132,3 +132,11 @@ summary:focus-visible,
   font-weight: 400;
   font-display: swap;
 }
+
+/* Where you were, for a moment after coming back to a screen full of cards (WP-5.11). A
+   global class because it is put on whichever screen's card it is, from outside it. */
+.aml-arrived {
+  outline: 2px solid var(--aml-primary);
+  outline-offset: 2px;
+  transition: outline-color var(--aml-dur-3) var(--aml-ease);
+}

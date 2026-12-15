@@ -31,6 +31,44 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Capture: the one thing on the Overview you type into, so it looks like a field and
+   nothing else here does. */
+.capture {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-3);
+}
+
+.captureField {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: calc(var(--aml-row) + var(--aml-space-2));
+  padding: 0 var(--aml-space-3);
+  font: inherit;
+  font-size: var(--aml-size-md);
+  color: var(--aml-text);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+}
+
+.captured {
+  flex: none;
+  padding: var(--aml-space-05) var(--aml-space-1);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-primary);
+  cursor: default;
+}
+
+.captured:hover {
+  background: var(--aml-highlight);
+}
+
 .section {
   display: flex;
   flex-direction: column;

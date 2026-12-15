@@ -1,3 +1,4 @@
+import { ProjectSection, useNoteProject } from "@/features/context/ProjectSection";
 import { GoalsSection } from "@/features/goals/GoalsSection";
 import { GraphPanel } from "@/features/graph/GraphPanel";
 import { BacklinksPanel } from "@/features/links/BacklinksPanel";
@@ -7,12 +8,20 @@ import styles from "./shell.module.css";
 
 /** Right-hand panel: everything about the open note that is not its text. */
 export function ContextPanel() {
+  // Only a note that is in a Project has anything to say here, so most notes have no section.
+  const inProject = useNoteProject();
   return (
     <div className={styles.context}>
       <details open className={styles.section} data-testid="context-outline">
         <summary className={styles.sectionTitle}>Outline</summary>
         <OutlinePanel />
       </details>
+      {inProject ? (
+        <details open className={styles.section} data-testid="context-project">
+          <summary className={styles.sectionTitle}>Project</summary>
+          <ProjectSection {...inProject} />
+        </details>
+      ) : null}
       <details open className={styles.section} data-testid="context-properties">
         <summary className={styles.sectionTitle}>Properties</summary>
         <PropertiesPanel />

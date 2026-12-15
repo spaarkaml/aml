@@ -6,6 +6,7 @@ import {
   defaultColumns,
   isEditable,
   nameFor,
+  newRowFor,
   nextSort,
   sortOf,
 } from "./view";
@@ -90,5 +91,36 @@ describe("a new View", () => {
     expect(nameFor("type:character")).toBe("Character");
     expect(nameFor("tag:todo")).toBe("tag:todo");
     expect(nameFor("  ")).toBe("Untitled view");
+  });
+});
+
+describe("newRowFor", () => {
+  const folders = ["Book", "Book/bible", "Book/bible/character", "Thesis"];
+
+  it("makes a note of the one Type a View asks for, at the top level by default", () => {
+    expect(newRowFor("type:chapter", folders)).toEqual({ type: "chapter", dir: "" });
+    expect(newRowFor("status:draft type:Chapter", folders)).toEqual({ type: "chapter", dir: "" });
+  });
+
+  it("puts it in the View's folder, and in that Type's own folder when there is one", () => {
+    expect(newRowFor('type:character path:"Book/bible"', folders)).toEqual({
+      type: "character",
+      dir: "Book/bible/character",
+    });
+    expect(newRowFor('type:place path:"Book/bible"', folders)).toEqual({
+      type: "place",
+      dir: "Book/bible",
+    });
+    expect(newRowFor("type:chapter path:Thesis", folders)).toEqual({
+      type: "chapter",
+      dir: "Thesis",
+    });
+  });
+
+  it("offers nothing when there is no one thing a new row could be", () => {
+    expect(newRowFor("status:draft", folders)).toBeNull();
+    expect(newRowFor("type:chapter OR type:scene", folders)).toBeNull();
+    expect(newRowFor("type:chapter -type:scene", folders)).toBeNull();
+    expect(newRowFor("type:chapter path:Meth", folders)).toBeNull();
   });
 });

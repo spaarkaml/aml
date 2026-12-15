@@ -44,3 +44,21 @@ describe("front matter fields", () => {
     expect(toYaml([])).toBe("");
   });
 });
+
+describe("an empty key", () => {
+  it("is an empty text field, not the word null", () => {
+    const [role] = parseFields("role:\nwants: x\n");
+    expect(role).toMatchObject({ key: "role", kind: "text" });
+    expect(role && display(role)).toBe("");
+  });
+
+  it("is written back as it was typed when another property changes", () => {
+    const fields = parseFields("type: character\naliases: []\nrole:\nwants: x\n");
+    expect(toYaml(fields)).toBe("type: character\naliases: []\nrole:\nwants: x");
+  });
+
+  it("is what a text field becomes when it is emptied", () => {
+    expect(coerce("text", "  ")).toBeNull();
+    expect(coerce("text", "lead")).toBe("lead");
+  });
+});

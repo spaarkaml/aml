@@ -24,6 +24,9 @@ export function parseFields(yaml: string): Field[] {
 }
 
 function kindOf(v: unknown): Field["kind"] {
+  // `role:` with nothing after it is an empty text field waiting to be filled in — which is
+  // what every field of a note fresh from a Template is — not a value called "null".
+  if (v === null || v === undefined) return "text";
   if (typeof v === "string") return /^\d{4}-\d{2}-\d{2}$/.test(v) ? "date" : "text";
   if (typeof v === "number") return "number";
   if (typeof v === "boolean") return "boolean";
@@ -38,7 +41,9 @@ export function toYaml(fields: Field[]): string {
   if (fields.length === 0) return "";
   const obj: Record<string, unknown> = {};
   for (const f of fields) obj[f.key] = f.value;
-  return YAML.stringify(obj, { lineWidth: 0, indent: 2 }).replace(/\n+$/, "");
+  // An empty key is written back as it was typed, `role:`, and never as `role: null`:
+  // changing one property must not rewrite the others.
+  return YAML.stringify(obj, { lineWidth: 0, indent: 2, nullStr: "" }).replace(/\n+$/, "");
 }
 
 /** Parses what the user typed into a field editor back into a value of the field's kind. */
@@ -56,6 +61,8 @@ export function coerce(kind: Field["kind"], raw: string): unknown {
         .map((s) => s.trim())
         .filter(Boolean);
     case "text":
+      // Emptied, it goes back to being an empty key rather than an empty string in quotes.
+      if (raw.trim() === "") return null;
       // A text field that now holds a plain number or boolean becomes that type.
       if (/^-?\d+(\.\d+)?$/.test(raw.trim())) return Number(raw);
       if (raw === "true" || raw === "false") return raw === "true";
