@@ -1,15 +1,22 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { nowTime, todayIso } from "@/features/daily/dates";
+import { fileNameFor } from "@/features/editor/autoTitle";
 import { useEditorStore } from "@/features/editor/store";
-import { useFolioStore } from "@/features/folio/store";
+import { findNode, freeName, renameFollowers, useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
-import { useTabsStore } from "@/features/tabs/store";
 import { useTemplatesStore } from "@/features/templates/store";
 import { useTypesStore } from "@/features/types/store";
 import { useViewsStore } from "@/features/views/store";
-import { type AppearanceRow, commands, type Project, type ProjectInfo } from "@/ipc";
-import { type DropPlan, dropPlan, nestPlan } from "./project";
+import {
+  type AppearanceRow,
+  type BinderItem,
+  commands,
+  type Project,
+  type ProjectInfo,
+} from "@/ipc";
+import { joinPath, noteTitle, parentDir } from "@/lib/paths";
+import { type DropPlan, dropPlan, nestPlan, orderWith, renamePlan } from "./project";
 
 /** Which Project screen is up, if any. */
 export type ProjectScreen = "dashboard" | "corkboard" | "threads" | "appearances" | null;
@@ -61,8 +68,21 @@ interface ProjectState {
   addBible: () => Promise<void>;
   /** Reads where the bible's notes turn up in the manuscript. Nothing is stored. */
   loadAppearances: () => Promise<void>;
-  /** Makes a bible note of `type` called `name`, from that Type's Template, and opens it. */
+  /**
+   * Makes a bible note of `type` called `name`, from that Type's Template, and gives it a row
+   * on Appearances. It is not opened: the screen it was named on is still the place to be.
+   */
   newBibleNote: (type: string, name: string) => Promise<string | null>;
+  /**
+   * Makes a document called `name` and writes it into the Binder where it was added: at the
+   * end of the part `parent`, or — with `parent` empty, at the top of the Project — at the
+   * end of the loose documents `anchor` stands among, or last of all. Never opens it.
+   */
+  addDocument: (name: string, parent: string, anchor?: string) => Promise<string | null>;
+  /** Makes a part called `name` at the end of `parent`, or of the Project. */
+  addPart: (name: string, parent: string) => Promise<string | null>;
+  /** Renames a Binder item where it stands; links follow, and so does its place. */
+  renameItem: (item: Pick<BinderItem, "path" | "name" | "kind">, name: string) => Promise<boolean>;
   /** Drops `from` above or below `to`; moves the file too when it changes part. */
   drop: (from: string, to: string, before: boolean) => Promise<void>;
   /** Drops `from` into the part `folder`, at the end of it. */
@@ -230,15 +250,23 @@ export const useProjectStore = create<ProjectState>()(
           return;
         }
         const r = await commands.projectAppearances(current);
-        if (r.status === "ok" && get().current === current) set({ appearances: r.data.rows });
+        if (r.status === "ok" && get().current === current) {
+          set({ appearances: withJustMade(r.data.rows, project.bible) });
+        }
       },
 
-      newBibleNote: async (type, name) => {
+      newBibleNote: async (type, raw) => {
         const bible = get().project?.bible;
-        if (!bible) return null;
-        const path = `${bible}/${type}/${name}.md`;
+        const name = fileNameFor(raw);
+        if (!bible || !name) return null;
+        const folio = useFolioStore.getState();
+        const dir = `${bible}/${type}`;
+        // A second Mara is `Mara 2`, as a second document would be, rather than nothing
+        // happening: a name typed and Entered should always leave something to see.
+        const path = joinPath(dir, freeName(folio.tree, dir, name, ".md"));
+        const title = noteTitle(path) === name ? raw.trim() : noteTitle(path);
         const r = await commands.noteFromTemplate(path, type, {
-          title: name,
+          title,
           date: todayIso(),
           time: nowTime(),
         });
@@ -248,9 +276,31 @@ export const useProjectStore = create<ProjectState>()(
           .getState()
           .list.some((t) => t.name.toLowerCase() === type.toLowerCase());
         if (!templated) await commands.viewCellWrite(path, "type", type);
-        await useFolioStore.getState().refreshTree();
-        useTabsStore.getState().open(path);
+        await folio.refreshTree();
+        // The rows are read from the index, which hears of a new file from the watcher a
+        // moment later. Until it does, the note is shown as what it certainly is: made, of
+        // this Type, and not in the manuscript yet.
+        justMade.set(path, { path, title, type: type.toLowerCase(), documents: [] });
+        await get().loadAppearances();
         return path;
+      },
+
+      addDocument: (name, parent, anchor) => addItem(set, get, "note", name, parent, anchor),
+      addPart: (name, parent) => addItem(set, get, "folder", name, parent),
+
+      renameItem: async (item, raw) => {
+        const name = fileNameFor(raw);
+        if (!name || name === item.name) return false;
+        const folio = useFolioStore.getState();
+        const dir = parentDir(item.path);
+        const ext = item.kind === "note" ? ".md" : "";
+        // Changing only the case of a name is not a collision with itself.
+        const file =
+          name.toLowerCase() === item.name.toLowerCase()
+            ? `${name}${ext}`
+            : freeName(folio.tree, dir, name, ext);
+        // The manifest follows through `followRename` below, as it does for any rename.
+        return folio.rename(item.path, joinPath(dir, file));
       },
 
       drop: async (from, to, before) => {
@@ -280,6 +330,92 @@ export const useProjectStore = create<ProjectState>()(
     },
   ),
 );
+
+/**
+ * Bible notes made in this run that the index may not have reported yet, by path. Kept out
+ * of the store's state because it is only ever a patch over what Rust returns.
+ */
+const justMade = new Map<string, AppearanceRow>();
+
+/** `rows` with the notes made a moment ago that the index has not caught up with. */
+function withJustMade(rows: AppearanceRow[], bible: string): AppearanceRow[] {
+  const tree = useFolioStore.getState().tree;
+  const out = [...rows];
+  for (const [path, row] of justMade) {
+    // Reported now, or gone again (trashed, renamed, another Project's): nothing to patch.
+    const waiting =
+      path.startsWith(`${bible}/`) && !rows.some((r) => r.path === path) && findNode(tree, path);
+    if (waiting) out.push(row);
+    else justMade.delete(path);
+  }
+  return out;
+}
+
+/**
+ * Makes a document or a part and writes the Binder's order with it in its place. The order
+ * is worked out from the Binder as it stands when the file exists, not as it stood when the
+ * name was typed: several names Entered quickly arrive here one after another, and each has
+ * to land after the one before it.
+ */
+async function addItem(
+  set: (patch: Partial<ProjectState>) => void,
+  get: () => ProjectState,
+  kind: "note" | "folder",
+  raw: string,
+  parent: string,
+  anchor?: string,
+): Promise<string | null> {
+  const { current } = get();
+  const name = fileNameFor(raw);
+  if (!current || !name) return null;
+  const folio = useFolioStore.getState();
+  const dir = parent ? `${current}/${parent}` : current;
+  const path =
+    kind === "note"
+      ? await folio.createNote(dir, name, { open: false })
+      : await folio.createFolder(dir, name);
+  const project = get().project;
+  if (!path || !project || get().current !== current) return path;
+  const order = orderWith(project, path.slice(current.length + 1), parent, anchor);
+  const r = await commands.projectOrder(current, order);
+  if (r.status === "ok" && get().current === current) set({ project: r.data });
+  return path;
+}
+
+/**
+ * A Project's manifest names its documents by path, so a rename has to be followed there or
+ * the renamed document becomes one the manifest has never heard of — it loses its place in
+ * the Binder and goes back into the compile. This is asked before the entry moves (the
+ * Binder as it stands is what says where the item was) and its answer is run afterwards.
+ *
+ * It follows any rename inside one Project, whoever asked for it: the Binder, a card, the
+ * Folio tree, or an `Untitled` note naming itself. A move out of the Project, or into
+ * another, leaves a line behind that names nothing, which the Binder already ignores.
+ */
+async function followRename(from: string, to: string): Promise<(() => Promise<void>) | null> {
+  const { list, current, project } = useProjectStore.getState();
+  const owner = projectOf(list, from)?.path;
+  if (!owner || projectOf(list, to)?.path !== owner) return null;
+  let before = owner === current ? project : null;
+  if (!before) {
+    const r = await commands.projectRead(owner);
+    if (r.status !== "ok") return null;
+    before = r.data;
+  }
+  const plan = renamePlan(before, from.slice(owner.length + 1), to.slice(owner.length + 1));
+  if (!plan) return null;
+  return async () => {
+    let after = await commands.projectOrder(owner, plan.order);
+    for (const moved of plan.excluded) {
+      await commands.projectInclude(owner, moved.to, false);
+      after = await commands.projectInclude(owner, moved.from, true);
+    }
+    if (after.status === "ok" && useProjectStore.getState().current === owner) {
+      useProjectStore.setState({ project: after.data });
+    }
+  };
+}
+renameFollowers.push(followRename);
 
 /**
  * Carries out a drop: the file move first, because a rename that failed must not leave an

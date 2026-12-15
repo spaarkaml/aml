@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/app/icons";
+import { InlineField } from "@/app/ui/InlineField";
 import { useTabsStore } from "@/features/tabs/store";
 import styles from "./AppearancesScreen.module.css";
 import {
@@ -22,6 +23,10 @@ const STARTING = ["character", "place", "faction", "item"];
  * and a dot wherever the one names the other. Nothing here is recorded anywhere — the counts
  * are read from the documents' own text each time — so there is nothing to keep up to date
  * and nothing that can be wrong about a scene that has since been rewritten.
+ *
+ * A cast is added here without leaving: "+ Character" opens a name field, Enter makes the
+ * note and its row and leaves the field ready for the next name. A row's name is what opens
+ * a note — making one does not.
  */
 export function AppearancesScreen() {
   const project = useProjectStore((s) => s.project);
@@ -40,54 +45,44 @@ export function AppearancesScreen() {
   if (!project) return null;
 
   const columns: ManuscriptColumn[] = columnsOf(project).map((c) => ({
-    name: c.head.name,
+    name: c.name,
     documents: c.documents.map((d) => d.path),
   }));
   const firstOf = columnsOf(project).map((c) => c.documents[0]?.path ?? null);
   const groups = groupByType(foldAppearances(rows ?? [], columns));
   const types = [...new Set([...STARTING, ...groups.map((g) => g.type).filter(Boolean)])];
 
-  const commit = (type: string, raw: string) => {
-    setNaming(null);
-    const name = raw.trim().replace(/[/\\]/g, "-");
-    if (name) void create(type, name);
-  };
-
   return (
     <div className={styles.screen} data-testid="appearances">
       <div className={styles.toolbar}>
-        {types.map((type) =>
-          naming === type ? (
-            <input
-              key={type}
-              // biome-ignore lint/a11y/noAutofocus: the field appears because the user asked for it
-              autoFocus
-              className={styles.nameField}
-              placeholder={`Name of the ${type}`}
-              aria-label={`Name of the ${type}`}
-              onBlur={(e) => commit(type, e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-                if (e.key === "Escape") {
-                  e.currentTarget.value = "";
-                  e.currentTarget.blur();
-                }
-              }}
-              data-testid="bible-new-name"
-            />
-          ) : (
-            <button
-              key={type}
-              type="button"
-              className={styles.add}
-              onClick={() => setNaming(type)}
-              data-testid={`bible-new-${type}`}
-            >
-              <Icon name="plus" size={13} />
-              {nameFor(type)}
-            </button>
-          ),
-        )}
+        {types.map((type) => (
+          <button
+            key={type}
+            type="button"
+            className={styles.add}
+            aria-pressed={naming === type}
+            onClick={() => setNaming(type)}
+            data-testid={`bible-new-${type}`}
+          >
+            <Icon name="plus" size={13} />
+            {nameFor(type)}
+          </button>
+        ))}
+        {naming ? (
+          <InlineField
+            // A field per Type: choosing another while one is open starts that one afresh.
+            key={naming}
+            keepOpen
+            placeholder={`Name of the ${naming}`}
+            label={`Name of the ${naming}`}
+            testId="bible-new-name"
+            className={styles.nameField}
+            onCommit={async (name) => {
+              await create(naming, name);
+            }}
+            onCancel={() => setNaming(null)}
+          />
+        ) : null}
       </div>
 
       {rows === null ? null : groups.length === 0 ? (

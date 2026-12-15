@@ -103,11 +103,7 @@ export function Dashboard() {
                 data-testid={`project-part-${g.part?.rel ?? ""}`}
               >
                 <span className={styles.rowName}>
-                  {g.part ? (
-                    g.part.name
-                  ) : (
-                    <span className={styles.meta}>Before the first part</span>
-                  )}
+                  {g.part ? g.name : <span className={styles.meta}>{g.name}</span>}
                 </span>
                 <span className={styles.bar} aria-hidden="true">
                   <span
@@ -142,6 +138,27 @@ export function Dashboard() {
         )}
       </section>
 
+      {/* Nothing is seeded: a Project has a story bible only once it is asked for (WP-5.9).
+          Until it is, this says what one is — a button among the footer's others did not. */}
+      {project.bible ? null : (
+        <section className={styles.section} data-testid="dashboard-bible">
+          <h3 className={styles.heading}>Story bible</h3>
+          <p className={styles.meta}>
+            Characters, places, factions and items as notes beside the manuscript — and a screen
+            that shows where each of them turns up in it, read from the text itself.
+          </p>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              onClick={() => void useProjectStore.getState().addBible()}
+              data-testid="bible-add"
+            >
+              Add a Story Bible
+            </button>
+          </div>
+        </section>
+      )}
+
       <div className={styles.actions}>
         <button type="button" onClick={() => show("corkboard")} data-testid="dashboard-corkboard">
           Corkboard
@@ -155,7 +172,6 @@ export function Dashboard() {
         >
           Open the first document
         </button>
-        {/* Nothing is seeded: a Project has a story bible only once it is asked for (WP-5.9). */}
         {project.bible ? (
           <button
             type="button"
@@ -164,16 +180,7 @@ export function Dashboard() {
           >
             Appearances
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void useProjectStore.getState().addBible()}
-            title="Characters, places, factions and items as notes beside the manuscript, and where each turns up in it"
-            data-testid="bible-add"
-          >
-            Add a Story Bible
-          </button>
-        )}
+        ) : null}
       </div>
     </div>
   );

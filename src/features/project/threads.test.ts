@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BinderItem, Project } from "@/ipc";
+import { groupsOf } from "./project";
 import {
   cellOf,
   columnsOf,
@@ -63,33 +64,58 @@ const book = () =>
     ["Main plot", "Romance", "Mystery"],
   );
 
-/** A book of one column per document, each on the thread or not. */
+/** A book of one part per column, each holding one document that is on the thread or is not. */
 const row = (pattern: string) =>
   columnsOf(
     project(
-      [...pattern].map((c, i) => item(`${String(i).padStart(2, "0")}.md`, c === "x" ? ["A"] : [])),
+      [...pattern].flatMap((c, i) => {
+        const part = String(i).padStart(2, "0");
+        return [item(part), item(`${part}/scene.md`, c === "x" ? ["A"] : [])];
+      }),
     ),
   );
 
 describe("the columns of the Threads screen", () => {
-  it("are the top level of the Binder: a part with its documents, or a document alone", () => {
+  it("are the top level of the Binder: a part with its documents, or documents in no part", () => {
     const columns = columnsOf(book());
-    expect(columns.map((c) => [c.head.rel, c.documents.map((d) => d.name)])).toEqual([
-      ["Prologue.md", ["Prologue"]],
+    expect(columns.map((c) => [c.name, c.documents.map((d) => d.name)])).toEqual([
+      ["Not in a part", ["Prologue"]],
       // A sub-part's documents are still this part of the book.
       ["part one", ["01 Arrival", "02 The road", "03 The well"]],
       ["part two", ["04 Salt"]],
       // A part with nothing in it yet is still a place a thread could be missing from.
       ["part three", []],
-      ["Epilogue.md", ["Epilogue"]],
+      ["Not in a part", ["Epilogue"]],
+    ]);
+    // Two columns with one heading are still two columns.
+    expect(new Set(columns.map((c) => c.key)).size).toBe(columns.length);
+    expect(columns.map((c) => c.part?.rel ?? null)).toEqual([
+      null,
+      "part one",
+      "part two",
+      "part three",
+      null,
     ]);
   });
 
-  it("are one per document when the Project has no parts, and none when it has nothing", () => {
-    expect(columnsOf(project([item("a.md"), item("b.md")])).map((c) => c.head.rel)).toEqual([
-      "a.md",
-      "b.md",
+  it("put loose documents that stand together in one column, not one each", () => {
+    // A brainstorm of loose cards used to be a table as wide as it had cards.
+    const brainstorm = project([item("a.md"), item("b.md"), item("c.md")]);
+    expect(columnsOf(brainstorm).map((c) => [c.name, c.documents.map((d) => d.name)])).toEqual([
+      ["Documents", ["a", "b", "c"]],
     ]);
+    // A part between them is what makes two runs of them.
+    const split = project([item("a.md"), item("b.md"), item("one"), item("c.md")]);
+    expect(columnsOf(split).map((c) => c.documents.map((d) => d.name))).toEqual([
+      ["a", "b"],
+      [],
+      ["c"],
+    ]);
+  });
+
+  it("are headed as the Corkboard heads its groups, and are none for nothing", () => {
+    const loose = project([item("one"), item("one/a.md"), item("b.md")]);
+    expect(columnsOf(loose).map((c) => c.name)).toEqual(groupsOf(loose).map((g) => g.name));
     expect(columnsOf(project([]))).toEqual([]);
     expect(columnsOf(null)).toEqual([]);
   });

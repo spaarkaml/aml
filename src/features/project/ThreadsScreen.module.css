@@ -238,67 +238,9 @@
   color: var(--aml-text);
 }
 
-.name {
-  width: 100%;
-  height: var(--aml-row-sm);
-  font: inherit;
-  font-size: var(--aml-size-md);
-  padding: 0 var(--aml-space-15);
-  border: 1px solid var(--aml-primary);
-  border-radius: var(--aml-radius);
-  background: var(--aml-surface);
-  color: var(--aml-text);
-}
-
-/* The Browser's menu, with a column for the tick. */
-.menu {
-  position: fixed;
-  z-index: 40;
-  min-width: 200px;
-  max-width: 320px;
-  padding: var(--aml-space-15);
-  background: var(--aml-surface);
-  color: var(--aml-text);
-  border-radius: var(--aml-radius-lg);
-  box-shadow: var(--aml-shadow-3);
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.menuItem {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--aml-size-md);
-  text-align: left;
-  height: var(--aml-row);
-  display: flex;
-  align-items: center;
-  gap: var(--aml-space-15);
-  padding: 0 var(--aml-space-2);
-  border-radius: var(--aml-radius-sm);
-  cursor: default;
-}
-
-.menuItem:hover,
-.menuItem:focus-visible {
-  background: var(--aml-primary);
-  color: var(--aml-surface);
-  outline: none;
-}
-
-.tick {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  display: grid;
-  place-items: center;
-}
-
-.menuLabel {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+/* A card's name while it is being typed over: the field is InlineField's, at the card's size. */
+.cardRename {
+  flex: 1 1 auto;
+  width: auto;
+  font-size: var(--aml-size-sm);
 }

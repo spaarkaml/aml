@@ -67,13 +67,21 @@ test("a character is found wherever the manuscript names her — by title, then 
   await page.getByTestId("bible-new-name").fill("Mara");
   await page.keyboard.press("Enter");
 
-  // Made from the Template, in the bible, and opened.
-  await expect(page.getByTestId("note-editor").locator("h1")).toHaveText("Mara");
+  // Made from the Template, in the bible — and given a row here rather than opened: the
+  // screen she was named on is still the place to be.
+  await expect(rowOf(page, "Mara")).toHaveCount(1);
+  await expect(page.getByTestId("appearances")).toBeVisible();
   const text = await page.evaluate(
     (p) => (window as unknown as { __amlMockNotes: Notes }).__amlMockNotes.get(p)?.text ?? "",
     MARA,
   );
   expect(text).toContain("type: character");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("bible-new-name")).toHaveCount(0);
+
+  // Her name on the row is what opens the note.
+  await rowOf(page, "Mara").getByRole("button", { name: "Mara" }).click();
+  await expect(page.getByTestId("note-editor").locator("h1")).toHaveText("Mara");
 
   // The bible is about the book, not in it: Mara is no document.
   await expect(page.getByTestId("binder")).not.toContainText("Mara");
@@ -91,7 +99,7 @@ test("a character is found wherever the manuscript names her — by title, then 
   await page.getByTestId("project-tab-appearances").click();
   await expect(grid(page)).toBeVisible();
   await expect(rowOf(page, "Mara")).toHaveCount(1);
-  // Columns: part one, part two, and the loose document "Three".
+  // Columns: part one, part two, and what is in neither ("Three").
   expect(await dots(page, "Mara")).toEqual([true, false, false]);
   await expect(rowOf(page, "Mara").getByTestId("appearances-summary")).toHaveText(
     "in 1 of 3 · last seen in part one",
@@ -107,4 +115,55 @@ test("a character is found wherever the manuscript names her — by title, then 
   await expect(rowOf(page, "Mara").getByTestId("appearances-summary")).toHaveText(
     "in 2 of 3 · last seen in part two",
   );
+});
+
+test("a cast is named in a row without leaving Appearances", async ({ page }) => {
+  // The Binder offers a story bible to a Project that has none, and the screen once it has.
+  await expect(page.getByTestId("open-appearances")).toHaveCount(0);
+  await page.getByTestId("binder-bible-add").click();
+  await expect(page.getByTestId("appearances")).toBeVisible();
+  await expect(page.getByTestId("binder-bible-add")).toHaveCount(0);
+  await expect(page.getByTestId("open-appearances")).toBeVisible();
+
+  await page.getByTestId("bible-new-character").click();
+  const field = page.getByTestId("bible-new-name");
+  for (const name of ["Mara", "Tomas", "Ines"]) {
+    await field.fill(name);
+    await field.press("Enter");
+    // A row for each as it is named, and the field ready for the next.
+    await expect(rowOf(page, name)).toHaveCount(1);
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+  }
+  await expect(page.getByTestId("appearances-row")).toHaveCount(3);
+  await expect(page.getByTestId("appearances")).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+
+  // Another Type without closing anything first: the field becomes that Type's.
+  await page.getByTestId("bible-new-place").click();
+  await expect(field).toHaveAttribute("placeholder", "Name of the place");
+  await field.fill("The flats");
+  await field.press("Enter");
+  await expect(rowOf(page, "The flats")).toHaveCount(1);
+  await field.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(page.getByTestId("appearances")).toBeVisible();
+
+  const paths = await page.evaluate(() => [
+    ...(window as unknown as { __amlMockNotes: Notes }).__amlMockNotes.keys(),
+  ]);
+  expect(paths).toEqual(
+    expect.arrayContaining([
+      MARA,
+      `${PROJECT}/bible/character/Tomas.md`,
+      `${PROJECT}/bible/character/Ines.md`,
+      `${PROJECT}/bible/place/The flats.md`,
+    ]),
+  );
+
+  // The Binder's own button brings the screen back from the editor.
+  await rowOf(page, "Ines").getByRole("button", { name: "Ines" }).click();
+  await expect(page.getByTestId("appearances")).toHaveCount(0);
+  await page.getByTestId("open-appearances").click();
+  await expect(page.getByTestId("appearances-row")).toHaveCount(4);
 });
