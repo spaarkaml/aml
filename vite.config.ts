@@ -10,7 +10,8 @@ export default defineConfig(async () => ({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   clearScreen: false,
   server: {
-    port: 1420,
+    // AML_DEV_PORT lets a second checkout run its own e2e without borrowing this server.
+    port: Number(process.env.AML_DEV_PORT ?? 1420),
     strictPort: true,
     host: host || false,
     hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
