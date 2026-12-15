@@ -31,6 +31,12 @@
   font-size: var(--aml-size-md);
 }
 
+/* The panel holds focus whenever nothing inside it does, so that keys stay in the editor;
+   it is not something to tab to, and a ring round the whole editor would say nothing. */
+.panel:focus {
+  outline: none;
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -126,6 +132,27 @@
 
 .placing {
   cursor: crosshair;
+}
+
+.panning {
+  cursor: grab;
+}
+
+/* A shape's label while it is being typed: a text field with nothing of its own to show,
+   laid over the shape in the drawing's type. Its place and size come from the stage. */
+.label {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--aml-text);
+  font-family: inherit;
+  font-weight: var(--aml-weight-medium);
+  text-align: center;
 }
 
 .inspector {
@@ -256,6 +283,13 @@
   padding-top: var(--aml-space-2);
   font-size: var(--aml-size-xs);
   color: var(--aml-text-3);
+}
+
+/* The footer while it is asking: the one line in it that has to be read. */
+.ask {
+  font-size: var(--aml-size-sm);
+  font-weight: var(--aml-weight-medium);
+  color: var(--aml-text);
 }
 
 .error {

@@ -105,6 +105,85 @@ describe("the diagram file", () => {
     expect(fileNameFor(emptyDiagram())).toBe("diagram.svg");
   });
 
+  it("keeps a shape put left of and above the origin, through save, open and save again", () => {
+    let d = emptyDiagram();
+    [d] = addNode(d, "card", -300, -120);
+    [d] = addNode(d, "event", 200, 100);
+    d = connect(d, "n1", "n2");
+
+    const first = diagramToSvg(d);
+    // The page reaches out to the shape: the viewBox starts left of and above the origin,
+    // and the paper starts with it.
+    const box = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(first);
+    const [x, y, w, h] = (box?.slice(1) ?? []).map(Number);
+    const card = d.nodes[0];
+    if (!card || x === undefined || y === undefined || w === undefined || h === undefined) {
+      throw new Error("no viewBox");
+    }
+    expect(x).toBeLessThanOrEqual(card.x);
+    expect(y).toBeLessThanOrEqual(card.y);
+    expect(x + w).toBeGreaterThanOrEqual(720);
+    expect(y + h).toBeGreaterThanOrEqual(520);
+    expect(first).toContain(
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--paper)"/>`,
+    );
+    expect(first).toContain(`width="${w}" height="${h}"`);
+
+    // Opened again, every shape is where it was put — not shifted to make room.
+    const opened = fromSvg(first);
+    expect(opened?.nodes).toEqual(d.nodes);
+    expect(opened?.edges).toEqual(d.edges);
+    expect(opened).toMatchObject({ x, y, width: w, height: h });
+
+    // And saving what was opened writes the same file, byte for byte.
+    if (!opened) throw new Error("not a diagram");
+    expect(diagramToSvg(opened)).toBe(first);
+  });
+
+  it("writes a drawing that never left its page exactly as 0.6.0 wrote it", () => {
+    // The text 0.6.0 put in a file, to the character: no corner on the size line.
+    const text = [
+      "aml-diagram 1",
+      "size w=720 h=520",
+      'group id=g1 shape=circle x=50 y=50 w=300 h=300 tone=slate text="System"',
+      'node id=n1 kind=self x=112 y=112 w=96 h=96 tone=teal text="Subject"',
+      'node id=n2 kind=event x=346 y=117 w=148 h=86 tone=amber text="Event"',
+      'edge id=e1 from=n2 to=n1 kind=inhibits tone=neutral label="−"',
+      'edge id=e2 from=n1 to=n2 kind=directed tone=neutral label=""',
+    ].join("\n");
+    const d = parse(text);
+    expect(d).toMatchObject({ x: 0, y: 0, width: 720, height: 520 });
+    expect(serialise(d)).toBe(text);
+    // A link that says "influences" still says so, and a group keeps the name it was given.
+    expect(d.edges[1]?.kind).toBe("directed");
+    expect(d.groups[0]?.text).toBe("System");
+
+    const svg = diagramToSvg(d);
+    expect(svg).toContain('width="720" height="520" viewBox="0 0 720 520" role="img">');
+    expect(svg).toContain('<rect width="720" height="520" fill="var(--paper)"/>');
+  });
+
+  it("reads a page with a corner, and one without as starting at the origin", () => {
+    expect(parse("aml-diagram 1\nsize x=-64 y=-12 w=800 h=600")).toMatchObject({
+      x: -64,
+      y: -12,
+      width: 800,
+      height: 600,
+    });
+    expect(parse("aml-diagram 1\nsize w=800 h=600")).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("round-trips the card and the plain link, which 0.6.0 did not have", () => {
+    let d = emptyDiagram();
+    [d] = addNode(d, "card", 100, 100);
+    [d] = addNode(d, "card", 400, 100);
+    d = connect(d, "n1", "n2");
+    const text = serialise(d);
+    expect(text).toContain("kind=card");
+    expect(text).toContain("kind=leads");
+    expect(parse(text)).toEqual(d);
+  });
+
   it("carries its own paper, so it is readable on any background", () => {
     const svg = diagramToSvg(sample());
     expect(svg).toContain('fill="var(--paper)"');

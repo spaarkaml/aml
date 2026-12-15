@@ -5,10 +5,14 @@ import {
   anchor,
   centre,
   connect,
+  type Diagram,
   type DiagramEdge,
   type DiagramNode,
+  EDGE_LABELS,
   emptyDiagram,
   extent,
+  FAMILIES,
+  framed,
   KINDS,
   membersOf,
   removeNode,
@@ -141,7 +145,167 @@ describe("the document", () => {
   it("fits the page to what is drawn on it", () => {
     const [d] = addNode(emptyDiagram(), "person", 900, 700);
     const box = extent(d);
-    expect(box.width).toBeGreaterThan(900);
-    expect(box.height).toBeGreaterThan(700);
+    // The page reaches past the shape — which, now that a page has a corner of its own, is a
+    // statement about its far edge rather than about its width.
+    expect(box.x + box.width).toBeGreaterThan(900);
+    expect(box.y + box.height).toBeGreaterThan(700);
+  });
+
+  it("fits on all four sides, so a shape left of or above the origin is inside the page", () => {
+    let d = emptyDiagram();
+    [d] = addNode(d, "card", -400, -300);
+    [d] = addNode(d, "card", 200, 100);
+    const page = extent(d);
+    for (const n of d.nodes) {
+      expect(n.x).toBeGreaterThanOrEqual(page.x + 32);
+      expect(n.y).toBeGreaterThanOrEqual(page.y + 32);
+      expect(n.x + n.w).toBeLessThanOrEqual(page.x + page.width - 32);
+      expect(n.y + n.h).toBeLessThanOrEqual(page.y + page.height - 32);
+    }
+    expect(page.x).toBeLessThan(0);
+    expect(page.y).toBeLessThan(0);
+  });
+
+  it("fits tightly: the page comes in to the drawing as well as going out to it", () => {
+    const [d] = addNode(emptyDiagram(), "card", 2000, 1500);
+    const page = extent(d);
+    // A small drawing sits in the middle of the least page rather than in its corner.
+    expect(page).toMatchObject({ width: 320, height: 240 });
+    const n = d.nodes[0];
+    expect(n && centre(n).x - page.x).toBe(page.width / 2);
+    expect(n && centre(n).y - page.y).toBe(page.height / 2);
+  });
+
+  it("gives an empty drawing the least page, at the origin", () => {
+    expect(extent(emptyDiagram())).toEqual({ x: 0, y: 0, width: 320, height: 240 });
+  });
+});
+
+describe("the page a drawing is saved with", () => {
+  const holds = (d: Diagram) =>
+    [...d.nodes, ...d.groups].every(
+      (it) =>
+        it.x >= d.x && it.y >= d.y && it.x + it.w <= d.x + d.width && it.y + it.h <= d.y + d.height,
+    );
+
+  it("is left exactly alone when the drawing already fits on it", () => {
+    let d = emptyDiagram();
+    [d] = addNode(d, "card", 100, 100);
+    // Touching the edge is still on the page: nothing is cut off, so nothing changes.
+    [d] = addNode(d, "card", 720 - 84, 520 - 38);
+    expect(framed(d)).toBe(d);
+  });
+
+  it("grows to the left and upwards for a shape dragged past the origin", () => {
+    let d = emptyDiagram();
+    [d] = addNode(d, "card", -200, -90);
+    const page = framed(d);
+    expect(holds(d)).toBe(false);
+    expect(holds(page)).toBe(true);
+    expect(page.x).toBeLessThan(0);
+    expect(page.y).toBeLessThan(0);
+    // The far sides were not overrun, so they stay where they were.
+    expect(page.x + page.width).toBe(720);
+    expect(page.y + page.height).toBe(520);
+    // And the shapes have not been moved to make it so.
+    expect(page.nodes).toBe(d.nodes);
+  });
+
+  it("grows to the right and downwards, as it always could", () => {
+    let d = emptyDiagram();
+    [d] = addNode(d, "card", 900, 700);
+    const page = framed(d);
+    expect(holds(page)).toBe(true);
+    expect(page).toMatchObject({ x: 0, y: 0 });
+    expect(page.width).toBeGreaterThan(900);
+  });
+
+  it("grows for a group as it does for a shape", () => {
+    let d = emptyDiagram();
+    [d] = addGroup(d, "circle", 0, 0);
+    expect(holds(framed(d))).toBe(true);
+  });
+
+  it("settles: a page that has grown does not grow again", () => {
+    let d = emptyDiagram();
+    [d] = addNode(d, "card", -200, 900);
+    const once = framed(d);
+    expect(framed(once)).toBe(once);
+  });
+
+  it("never shrinks, so opening and saving a drawing does not re-crop it", () => {
+    const [d] = addNode(emptyDiagram(), "card", 360, 260);
+    expect(framed(d)).toMatchObject({ x: 0, y: 0, width: 720, height: 520 });
+  });
+});
+
+describe("the plain vocabulary", () => {
+  it("offers the card first, and says nothing about what is written on it", () => {
+    expect(Object.keys(KINDS)[0]).toBe("card");
+    expect(FAMILIES[0]).toBe(KINDS.card.family);
+    expect(KINDS.card.tone).toBe("neutral");
+    // Rounded corners: arcs in the outline, and four straight sides between them.
+    expect(outlineOf(node({ kind: "card" }))).toMatch(/A12 12/);
+  });
+
+  it("keeps every kind a drawing may already be using", () => {
+    for (const kind of [
+      "person",
+      "self",
+      "people",
+      "institution",
+      "belief",
+      "feeling",
+      "behaviour",
+      "body",
+      "event",
+      "channel",
+      "message",
+      "outcome",
+      "note",
+    ]) {
+      expect(KINDS, kind).toHaveProperty(kind);
+    }
+    for (const kind of [
+      "directed",
+      "mutual",
+      "inhibits",
+      "weak",
+      "flow",
+      "close",
+      "conflict",
+      "cutoff",
+      "plain",
+    ]) {
+      expect(EDGE_LABELS, kind).toHaveProperty(kind);
+    }
+    expect(EDGE_LABELS.directed).toBe("Influences");
+  });
+
+  it("puts every kind in a family the palette shows", () => {
+    for (const kind of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
+      expect(FAMILIES, kind).toContain(KINDS[kind].family);
+    }
+  });
+
+  it("joins two things with a plain unlabelled arrow unless told otherwise", () => {
+    const [one, a] = addNode(emptyDiagram(), "card", 0, 0);
+    const [two, b] = addNode(one, "card", 300, 0);
+    const edge = connect(two, a, b).edges[0];
+    expect(edge).toMatchObject({ kind: "leads", label: "", tone: "neutral" });
+    expect(EDGE_LABELS.leads).toBe("Leads to");
+    expect(Object.keys(EDGE_LABELS)[0]).toBe("leads");
+    // Drawn as an arrow into the target: one head, at one end, on a solid line.
+    const [from, to] = two.nodes;
+    if (!edge || !from || !to) throw new Error("no edge");
+    const g = edgeGeometry(edge, from, to);
+    expect(g.heads).toHaveLength(1);
+    expect(g.dashed).toBe(false);
+    expect(g).toEqual(edgeGeometry({ ...edge, kind: "directed" }, from, to));
+  });
+
+  it("names a new group for what it is", () => {
+    const [d] = addGroup(emptyDiagram(), "rect", 200, 200);
+    expect(d.groups[0]?.text).toBe("Group");
   });
 });
