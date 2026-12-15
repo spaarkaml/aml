@@ -15,6 +15,36 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+/**
+ * Unzips on Windows without `Expand-Archive`. That cmdlet lives in a module, and which copy
+ * of the module loads depends on the caller's PSModulePath: started from PowerShell 7 (as a
+ * GitHub runner step is), Windows PowerShell 5.1 picks up the 7.x module, which calls a .NET
+ * overload the Framework does not have and fails with "Cannot find an overload for
+ * ExtractToDirectory". The two-argument `ZipFile.ExtractToDirectory` exists in every .NET
+ * there is and involves no module at all; `tar.exe` (bsdtar, in System32 since Windows 10
+ * 1803) is the fallback if PowerShell itself is unavailable.
+ */
+function extractOnWindows(zip, dest) {
+  const quote = (p) => `'${p.replaceAll("'", "''")}'`;
+  try {
+    execFileSync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+          `[System.IO.Compression.ZipFile]::ExtractToDirectory(${quote(zip)}, ${quote(dest)})`,
+      ],
+      { stdio: "inherit" },
+    );
+  } catch (first) {
+    const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+    console.log(`PowerShell could not unzip (${first.message.split("\n")[0]}); trying ${tar}`);
+    execFileSync(tar, ["-xf", zip, "-C", dest], { stdio: "inherit" });
+  }
+}
+
 export const SYNCTHING_VERSION = "v2.1.5";
 
 const ASSETS = {
@@ -81,11 +111,7 @@ async function main() {
   const zip = join(work, name);
   writeFileSync(zip, buf);
   if (process.platform === "win32") {
-    execFileSync("powershell", [
-      "-NoProfile",
-      "-Command",
-      `Expand-Archive -Path '${zip}' -DestinationPath '${work}' -Force`,
-    ]);
+    extractOnWindows(zip, work);
   } else {
     execFileSync("unzip", ["-q", "-o", zip, "-d", work]);
   }
