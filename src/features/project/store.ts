@@ -1,12 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useEditorStore } from "@/features/editor/store";
 import { useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
 import { commands, type Project, type ProjectInfo } from "@/ipc";
 import { type DropPlan, dropPlan, nestPlan } from "./project";
 
 /** Which Project screen is up, if any. */
-export type ProjectScreen = "dashboard" | "corkboard" | null;
+export type ProjectScreen = "dashboard" | "corkboard" | "threads" | null;
 /** What the Corkboard tints its cards by. */
 export type ColourBy = "label" | "status" | "none";
 
@@ -43,6 +44,12 @@ interface ProjectState {
     note: string,
     patch: { synopsis?: string; label?: string; status?: string },
   ) => Promise<void>;
+  /** Sets the order of the plot threads' lanes: every lane, top to bottom. */
+  setThreads: (threads: string[]) => Promise<void>;
+  /** Puts one document on exactly these threads, in its own front matter. */
+  noteThreads: (note: string, threads: string[]) => Promise<void>;
+  /** Renames a thread in every document on it; an empty name takes it off them all. */
+  renameThread: (from: string, to: string) => Promise<void>;
   /** Drops `from` above or below `to`; moves the file too when it changes part. */
   drop: (from: string, to: string, before: boolean) => Promise<void>;
   /** Drops `from` into the part `folder`, at the end of it. */
@@ -165,6 +172,30 @@ export const useProjectStore = create<ProjectState>()(
         if (r.status === "ok") set({ project: r.data });
       },
 
+      setThreads: async (threads) => {
+        const { current } = get();
+        if (!current) return;
+        const r = await commands.projectThreadsWrite(current, threads);
+        if (r.status === "ok") set({ project: r.data });
+      },
+
+      noteThreads: async (note, threads) => {
+        const { current } = get();
+        if (!current) return;
+        await saveIfOpen(note);
+        const r = await commands.projectNoteThreads(current, note, threads);
+        if (r.status === "ok") set({ project: r.data });
+      },
+
+      renameThread: async (from, to) => {
+        const { current } = get();
+        if (!current) return;
+        // Any document in the Project may be rewritten, so whichever is open is saved.
+        await saveIfOpen(`${current}/`);
+        const r = await commands.projectThreadRename(current, from, to);
+        if (r.status === "ok") set({ project: r.data });
+      },
+
       drop: async (from, to, before) => {
         const { project } = get();
         if (project) await apply(set, get, dropPlan(project, from, to, before));
@@ -207,6 +238,20 @@ async function apply(
   if (plan.move && !(await useFolioStore.getState().rename(plan.move.from, plan.move.to))) return;
   const r = await commands.projectOrder(current, plan.order);
   if (r.status === "ok") set({ project: r.data });
+}
+
+/**
+ * Saves the note in the editor first when it is `path`, or is under `path` when that is a
+ * folder (`…/`). A document's threads are written into its file from Rust, and unsaved
+ * typing must already be in that file — otherwise the editor's next save would be refused
+ * as a conflict with a change AML made itself.
+ */
+async function saveIfOpen(path: string): Promise<void> {
+  const editor = useEditorStore.getState();
+  if (!editor.path || !editor.dirty) return;
+  if (path.endsWith("/") ? editor.path.startsWith(path) : editor.path === path) {
+    await editor.saveNow();
+  }
 }
 
 /** The Project holding `path`, or null. Reads the list already in the store. */

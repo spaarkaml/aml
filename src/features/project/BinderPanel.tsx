@@ -71,6 +71,9 @@ export function BinderPanel() {
         <button type="button" onClick={() => show("corkboard")} data-testid="open-corkboard">
           Corkboard
         </button>
+        <button type="button" onClick={() => show("threads")} data-testid="open-threads">
+          Threads
+        </button>
       </div>
 
       {project.binder.length === 0 ? (

@@ -806,7 +806,7 @@ function readAppearance(): MockAppearance {
   }
 }
 
-/* ---- Projects (WP-5.1–5.3, 5.8): the shape of src-tauri/src/project.rs ---- */
+/* ---- Projects (WP-5.1–5.3, 5.8, 5.10): the shape of src-tauri/src/project.rs ---- */
 
 interface MockManifest {
   title: string;
@@ -814,6 +814,8 @@ interface MockManifest {
   deadline: string | null;
   binder: string[];
   exclude: string[];
+  /** The order of the plot threads' lanes (WP-5.10). */
+  threads: string[];
 }
 
 const manifests = new Map<string, MockManifest>([
@@ -825,6 +827,7 @@ const manifests = new Map<string, MockManifest>([
       deadline: null,
       binder: [],
       exclude: [],
+      threads: [],
     },
   ],
 ]);
@@ -865,6 +868,88 @@ function mockSetFm(text: string, pairs: Array<[string, string]>): string {
   return lines.length === 0 ? body : `---\n${lines.join("\n")}\n---\n${body}`;
 }
 
+function mockUnquote(raw: string): string {
+  const t = raw.trim();
+  if (t.length >= 2 && t.startsWith("'") && t.endsWith("'")) {
+    return t.slice(1, -1).replace(/''/g, "'");
+  }
+  if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) {
+    return t.slice(1, -1).replace(/\\(.)/g, "$1");
+  }
+  return t;
+}
+
+/** The lines of a top-level key: its own, and the block list under it if it has one. */
+function mockFmSpan(lines: string[], key: string): [number, number] | null {
+  const at = lines.findIndex((l) => !/^\s/.test(l) && l.split(":")[0]?.trim() === key);
+  if (at === -1) return null;
+  const bare = (lines[at] as string).slice((lines[at] as string).indexOf(":") + 1).trim() === "";
+  let end = at + 1;
+  while (
+    end < lines.length &&
+    (/^\s/.test(lines[end] as string) || (bare && /^-( |$)/.test(lines[end] as string)))
+  ) {
+    end += 1;
+  }
+  return [at, end];
+}
+
+/** Mirrors front_matter::get_list: a flow list, a block list, or one value. */
+function mockFmList(text: string, key: string): string[] {
+  const lines = /^---\n([\s\S]*?)\n---/.exec(text)?.[1]?.split("\n") ?? [];
+  const span = mockFmSpan(lines, key);
+  if (!span) return [];
+  const line = lines[span[0]] as string;
+  const value = line.slice(line.indexOf(":") + 1).trim();
+  let items: string[];
+  if (value === "") {
+    items = lines
+      .slice(span[0] + 1, span[1])
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("- "))
+      .map((l) => l.slice(2));
+  } else if (value.startsWith("[") && value.endsWith("]")) {
+    // A comma inside quotes belongs to its item.
+    items = value.slice(1, -1).match(/\s*(?:"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[^,]+)/g) ?? [];
+  } else {
+    items = [value];
+  }
+  return items.map(mockUnquote).filter(Boolean);
+}
+
+/** Mirrors front_matter::set_list: `key: [a, b]`, or one item per line when one has a comma. */
+function mockSetFmList(text: string, key: string, values: string[]): string {
+  const has = /^---\n([\s\S]*?)\n---\n?/.exec(text);
+  const lines = has?.[1] ? (has[1] as string).split("\n") : [];
+  const body = has ? text.slice(has[0].length) : text;
+  const quote = (v: string) => {
+    const plain =
+      !/[:#,[\]{}]|^["'\-*&!|>%@`]|^(true|false|null|yes|no|on|off|~)$/i.test(v) && v !== "";
+    if (plain) return v;
+    return v.includes("'") ? `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"` : `'${v}'`;
+  };
+  const items = values.map((v) => v.trim()).filter(Boolean);
+  const written = items.some((v) => v.includes(","))
+    ? [`${key}:`, ...items.map((v) => `  - ${quote(v)}`)]
+    : items.length > 0
+      ? [`${key}: [${items.map(quote).join(", ")}]`]
+      : [];
+  const span = mockFmSpan(lines, key);
+  if (span) lines.splice(span[0], span[1] - span[0], ...written);
+  else lines.push(...written);
+  return lines.length === 0 ? body : `---\n${lines.join("\n")}\n---\n${body}`;
+}
+
+/** Thread names as project.rs keeps them: trimmed, none empty, each once. */
+function mockTidyThreads(threads: unknown): string[] {
+  const out: string[] = [];
+  for (const raw of Array.isArray(threads) ? threads : []) {
+    const thread = String(raw).trim();
+    if (thread && !out.includes(thread)) out.push(thread);
+  }
+  return out;
+}
+
 function mockBinder(project: string) {
   const m = manifests.get(project);
   if (!m) throw { kind: "notFound", detail: project };
@@ -895,6 +980,7 @@ function mockBinder(project: string) {
         synopsis: mockFm(text, "synopsis"),
         label: mockFm(text, "label"),
         status: mockFm(text, "status"),
+        threads: c.kind === "note" ? mockTidyThreads(mockFmList(text, "threads")) : [],
       });
       if (c.kind === "folder") walk(c.children, depth + 1, !include);
     }
@@ -906,13 +992,19 @@ function mockBinder(project: string) {
 function mockProject(path: string) {
   const m = manifests.get(path);
   if (!m) throw { kind: "notFound", detail: path };
+  const binder = mockBinder(path);
+  // The manifest's lanes, then the threads documents are on that it has never listed.
+  const unlisted = [...new Set(binder.flatMap((i) => i.threads as string[]))]
+    .filter((t) => !m.threads.includes(t))
+    .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
   return {
     path,
     name: path.split("/").pop() ?? path,
     title: m.title,
     target: m.target,
     deadline: m.deadline,
-    binder: mockBinder(path),
+    binder,
+    threads: [...m.threads, ...unlisted],
   };
 }
 
@@ -1158,6 +1250,8 @@ function mockGraph(focus: string | null, depth: number) {
 export function installDevMocks(): void {
   // Exposed for e2e assertions on what the app wrote.
   (window as unknown as { __amlMockNotes: typeof notes }).__amlMockNotes = notes;
+  // The mock keeps no `project.aml.yaml` text, so what one would say is readable here.
+  (window as unknown as { __amlMockManifests: typeof manifests }).__amlMockManifests = manifests;
   (window as unknown as { __amlMockConflicts: MockConflict[] }).__amlMockConflicts = conflicts;
   (window as unknown as { __amlMockSnapshots: typeof snapshots }).__amlMockSnapshots = snapshots;
   mockIPC((cmd, args) => {
@@ -1668,6 +1762,7 @@ export function installDevMocks(): void {
           deadline: null,
           binder: [],
           exclude: [],
+          threads: [],
         });
         return mockProject(path);
       }
@@ -1710,6 +1805,42 @@ export function installDevMocks(): void {
         }
         notes.set(notePath, { text: mockSetFm(current.text, pairs), mtime: Date.now() });
         return mockProject(String(a.path));
+      }
+      case "project_threads_write": {
+        const path = String(a.path);
+        const m = manifests.get(path);
+        if (!m) throw { kind: "notFound", detail: path };
+        m.threads = mockTidyThreads(a.threads);
+        return mockProject(path);
+      }
+      case "project_note_threads": {
+        const notePath = String(a.note);
+        const current = notes.get(notePath);
+        if (!current) throw { kind: "notFound", detail: notePath };
+        const text = mockSetFmList(current.text, "threads", mockTidyThreads(a.threads));
+        if (text !== current.text) notes.set(notePath, { text, mtime: Date.now() });
+        return mockProject(String(a.path));
+      }
+      case "project_thread_rename": {
+        const path = String(a.path);
+        const m = manifests.get(path);
+        if (!m) throw { kind: "notFound", detail: path };
+        const from = String(a.from).trim();
+        const to = String(a.to).trim();
+        if (!from || from === to) return mockProject(path);
+        const renamed = (threads: string[]) =>
+          mockTidyThreads(threads.map((t) => (t === from ? to : t)));
+        for (const [notePath, note] of notes) {
+          if (!notePath.startsWith(`${path}/`)) continue;
+          const threads = mockFmList(note.text, "threads");
+          if (!threads.includes(from)) continue;
+          notes.set(notePath, {
+            text: mockSetFmList(note.text, "threads", renamed(threads)),
+            mtime: Date.now(),
+          });
+        }
+        m.threads = renamed(m.threads);
+        return mockProject(path);
       }
       case "project_of_note": {
         const path = String(a.path);
