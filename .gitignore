@@ -32,3 +32,6 @@ src-tauri/binaries/
 
 # Bundled fonts (pnpm fonts:fetch)
 public/fonts/
+
+# Scratch checkouts an AI session makes for parallel work; each has its own biome.json.
+.claude/worktrees/

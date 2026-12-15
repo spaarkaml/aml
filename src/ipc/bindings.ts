@@ -81,6 +81,22 @@ export const commands = {
 	tagNotes: (tag: string) => typedError<string[], FolioError>(__TAURI_INVOKE("tag_notes", { tag })),
 	/**  Runs a query in the search language (see `index/search.rs`). */
 	searchQuery: (query: string, limit: number | null) => typedError<SearchResponse, FolioError>(__TAURI_INVOKE("search_query", { query, limit })),
+	/**  Every View in the Folio, by name. */
+	viewsList: () => typedError<View[], FolioError>(__TAURI_INVOKE("views_list")),
+	/**
+	 *  Creates a View (empty `id`) or replaces the one with that id. Returns them all, the way
+	 *  the Bounding commands do, so the caller has one list to show.
+	 */
+	viewWrite: (view: View) => typedError<View[], FolioError>(__TAURI_INVOKE("view_write", { view })),
+	viewDelete: (id: string) => typedError<View[], FolioError>(__TAURI_INVOKE("view_delete", { id })),
+	/**  The rows a View shows: the notes `query` matches, under `columns`, sorted by `sort`. */
+	viewRows: (query: string, columns: string[], sort: string) => typedError<ViewRows, FolioError>(__TAURI_INVOKE("view_rows", { query, columns, sort })),
+	/**
+	 *  Sets one front-matter key on one note from a table cell — the same atomic,
+	 *  Snapshot-taking write a Corkboard card uses (ADR-004: what a note says about itself
+	 *  lives in the note). An empty value removes the key.
+	 */
+	viewCellWrite: (path: string, key: string, value: string) => typedError<null, FolioError>(__TAURI_INVOKE("view_cell_write", { path, key, value })),
 	/**  Every Bounding in the Folio, in file order. */
 	boundingsList: () => typedError<Bounding[], FolioError>(__TAURI_INVOKE("boundings_list")),
 	/**  Creates a Bounding, giving it the next unused colour from the palette. */
@@ -748,6 +764,40 @@ export type UpdateProgress = {
 	total: number | null,
 	/**  True on the last event of a download, when the bytes are all in. */
 	done: boolean,
+};
+
+export type View = {
+	/**
+	 *  The file's name without its extension. Stable: renaming the View does not change it.
+	 *  Empty on the way in means "create one".
+	 */
+	id: string,
+	name: string,
+	/**  In the search language (`index/search.rs`). */
+	query: string,
+	/**  A column key; a leading `-` sorts descending. Empty sorts by title. */
+	sort: string,
+	/**  Property keys and built-in columns, in order. The title is always first and not listed. */
+	columns: string[],
+};
+
+export type ViewRow = {
+	path: string,
+	title: string,
+	/**
+	 *  One entry per column, each the values that note has for it. Several values means a
+	 *  list in the front matter, which the table shows but does not offer to edit.
+	 */
+	cells: string[][],
+};
+
+export type ViewRows = {
+	rows: ViewRow[],
+	/**  Every property key found on the matching notes, most common first: what a column can be. */
+	keys: string[],
+	total: number,
+	/**  Set when the query could not be parsed; `rows` is then empty. */
+	error: string | null,
 };
 
 /* Tauri Specta runtime */

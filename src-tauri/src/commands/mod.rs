@@ -18,3 +18,4 @@ pub mod sync;
 pub mod tags;
 pub mod templates;
 pub mod update;
+pub mod views;

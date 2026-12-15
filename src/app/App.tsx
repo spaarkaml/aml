@@ -15,6 +15,8 @@ import { ProjectScreen } from "@/features/project/ProjectScreen";
 import { useProjectStore } from "@/features/project/store";
 import { useTabsSync } from "@/features/tabs/useTabsSync";
 import { UpdateScreen } from "@/features/update/UpdateScreen";
+import { useViewsStore } from "@/features/views/store";
+import { ViewScreen } from "@/features/views/ViewScreen";
 import { type AppInfo, commands } from "@/ipc";
 import { registerShellCommands } from "./commands";
 import { ContextPanel } from "./shell/ContextPanel";
@@ -30,6 +32,7 @@ export function App() {
   const bootstrap = useFolioStore((s) => s.bootstrap);
   const notePath = useEditorStore((s) => s.path);
   const projectScreen = useProjectStore((s) => (s.project ? s.screen : null));
+  const viewOpen = useViewsStore((s) => s.view !== null);
   useFolioEvents();
   useTabsSync();
 
@@ -46,7 +49,9 @@ export function App() {
   return (
     <Shell info={info} left={<LeftPanel />} right={<ContextPanel />}>
       {!booted ? null : folio ? (
-        projectScreen ? (
+        viewOpen ? (
+          <ViewScreen />
+        ) : projectScreen ? (
           <ProjectScreen />
         ) : notePath ? (
           <NoteEditor />

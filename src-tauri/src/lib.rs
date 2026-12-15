@@ -16,6 +16,7 @@ mod spell;
 mod state;
 mod templates;
 mod update;
+mod views;
 
 use tauri_specta::{collect_commands, collect_events, Builder};
 
@@ -64,6 +65,11 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::tags::tags_list,
             commands::tags::tag_notes,
             commands::search::search_query,
+            commands::views::views_list,
+            commands::views::view_write,
+            commands::views::view_delete,
+            commands::views::view_rows,
+            commands::views::view_cell_write,
             commands::boundings::boundings_list,
             commands::boundings::bounding_create,
             commands::boundings::bounding_update,

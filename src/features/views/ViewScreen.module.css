@@ -1,0 +1,357 @@
+/* A View takes the page as the Project screen does (ADR-013): the same padding, the same
+   head, and a table that is rows on a surface rather than a grid of boxes. */
+.screen {
+  height: 100%;
+  overflow: auto;
+  padding: var(--aml-space-6) var(--aml-space-8) var(--aml-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-4);
+  background: var(--aml-bg);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--aml-space-3);
+  flex-wrap: wrap;
+}
+
+.name,
+.nameInput {
+  margin: 0;
+  padding: 0 var(--aml-space-1);
+  font: inherit;
+  font-size: var(--aml-size-2xl);
+  font-weight: var(--aml-weight-bold);
+  letter-spacing: -0.01em;
+  color: var(--aml-text);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  cursor: default;
+}
+
+.name:hover {
+  background: var(--aml-highlight);
+}
+
+.nameInput {
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+  min-width: 12ch;
+}
+
+.count {
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-3);
+}
+
+.quiet,
+.danger {
+  margin-left: auto;
+  height: var(--aml-row);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: transparent;
+  color: var(--aml-text-3);
+  cursor: default;
+}
+
+.quiet:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.danger {
+  background: color-mix(in srgb, var(--aml-accent) 18%, var(--aml-surface));
+  color: var(--aml-text);
+}
+
+.close {
+  width: var(--aml-row);
+  height: var(--aml-row);
+  display: grid;
+  place-items: center;
+  align-self: center;
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: transparent;
+  color: var(--aml-text-3);
+  cursor: default;
+}
+
+.close:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+/* The query and what can be added to the table, on one line. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  padding: 0 var(--aml-space-2);
+  height: calc(var(--aml-row) + var(--aml-space-2));
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+}
+
+.barIcon {
+  display: inline-flex;
+  color: var(--aml-text-3);
+}
+
+.query {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-family: var(--aml-font-mono);
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text);
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+/* The ring belongs to the bar, which is the field as far as the eye is concerned. */
+.query:focus-visible {
+  outline: none;
+}
+
+.bar:has(.query:focus-visible) {
+  outline: 2px solid var(--aml-primary);
+  outline-offset: 1px;
+}
+
+.add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-highlight);
+  color: var(--aml-text-2);
+  cursor: default;
+}
+
+.add:hover:not(:disabled) {
+  color: var(--aml-text);
+}
+
+.add:disabled {
+  opacity: 0.5;
+}
+
+.error {
+  margin: 0;
+  padding: var(--aml-space-2) var(--aml-space-3);
+  border-radius: var(--aml-radius);
+  background: color-mix(in srgb, var(--aml-accent) 16%, var(--aml-surface));
+  font-size: var(--aml-size-sm);
+}
+
+.empty {
+  margin: var(--aml-space-6) 0 0;
+  font-size: var(--aml-size-md);
+  color: var(--aml-text-3);
+}
+
+.empty code {
+  font-family: var(--aml-font-mono);
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-2);
+}
+
+.scroller {
+  overflow-x: auto;
+  border-radius: var(--aml-radius-lg);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--aml-size-md);
+}
+
+.table th,
+.table td {
+  height: calc(var(--aml-row) + var(--aml-space-1));
+  padding: 0 var(--aml-space-2);
+  text-align: left;
+  font-weight: var(--aml-weight-normal);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--aml-highlight);
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table [data-numeric] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table thead th {
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-3);
+  border-bottom: 1px solid var(--aml-muted);
+}
+
+.table tfoot th,
+.table tfoot td {
+  border-top: 1px solid var(--aml-muted);
+  border-bottom: 0;
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-3);
+}
+
+.table tbody tr:hover {
+  background: color-mix(in srgb, var(--aml-highlight) 45%, transparent);
+}
+
+.heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-05);
+}
+
+.table [data-numeric] .heading {
+  flex-direction: row-reverse;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  padding: var(--aml-space-05) var(--aml-space-1);
+  font: inherit;
+  font-weight: var(--aml-weight-semi);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: default;
+}
+
+.sort:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.sort[data-sorted] {
+  color: var(--aml-text);
+}
+
+/* Which way the column runs, drawn rather than typed. */
+.arrowUp,
+.arrowDown {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: currentcolor;
+  mask: var(--aml-chevron) center / contain no-repeat;
+}
+
+.arrowUp {
+  transform: rotate(180deg);
+}
+
+/* Only there once you are on the column. */
+.removeColumn {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text-3);
+  opacity: 0;
+  cursor: default;
+}
+
+.table thead th:hover .removeColumn,
+.removeColumn:focus-visible {
+  opacity: 1;
+}
+
+.removeColumn:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.open {
+  max-width: 44ch;
+  padding: var(--aml-space-05) var(--aml-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: inherit;
+  font-weight: var(--aml-weight-medium);
+  text-align: left;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-primary);
+  cursor: default;
+}
+
+.open:hover {
+  background: var(--aml-highlight);
+}
+
+/* A cell is a button so that an empty one is still something to click. */
+.cell,
+.fixed {
+  display: block;
+  width: 100%;
+  min-width: 6ch;
+  max-width: 40ch;
+  min-height: var(--aml-row-sm);
+  padding: var(--aml-space-05) var(--aml-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: inherit;
+  text-align: inherit;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text);
+  cursor: default;
+}
+
+.fixed {
+  color: var(--aml-text-2);
+  line-height: var(--aml-row-sm);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.cell:hover {
+  background: var(--aml-highlight);
+}
+
+.cellInput {
+  width: 100%;
+  min-width: 10ch;
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-1);
+  font: inherit;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-bg);
+  color: var(--aml-text);
+}

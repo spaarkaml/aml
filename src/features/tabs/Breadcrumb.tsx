@@ -2,6 +2,7 @@ import { Icon } from "@/app/icons";
 import { useBrowserStore } from "@/features/folio/browserStore";
 import { useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
+import { useViewsStore } from "@/features/views/store";
 import { noteTitle } from "@/lib/paths";
 import { useTabsStore } from "./store";
 import styles from "./TabStrip.module.css";
@@ -30,7 +31,11 @@ export function Breadcrumb() {
       <button
         type="button"
         className={styles.home}
-        onClick={showOverview}
+        onClick={() => {
+          // Home is the Overview: whatever screen has the page gives it back.
+          useViewsStore.getState().close();
+          showOverview();
+        }}
         aria-current={active ? undefined : "page"}
         aria-label={`Overview — ${folio.name}`}
         title={`Overview — ${folio.name}`}

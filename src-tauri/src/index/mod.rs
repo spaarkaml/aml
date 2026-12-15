@@ -10,6 +10,7 @@ pub mod links;
 pub mod projects;
 pub mod search;
 pub mod tags;
+pub mod views;
 
 use std::collections::HashMap;
 use std::fs;

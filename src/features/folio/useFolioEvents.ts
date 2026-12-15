@@ -8,6 +8,7 @@ import { useProjectStore } from "@/features/project/store";
 import { useQuickOpenStore } from "@/features/quickopen/store";
 import { useTagsStore } from "@/features/tags/store";
 import { useTypesStore } from "@/features/types/store";
+import { useViewsStore } from "@/features/views/store";
 import { events } from "@/ipc";
 import { useFolioStore } from "./store";
 
@@ -30,6 +31,7 @@ export function useFolioEvents(): void {
         void useBoundingsStore.getState().refresh();
         void useTypesStore.getState().refresh();
         void useProjectStore.getState().refresh();
+        void useViewsStore.getState().refresh();
         // Listing conflicts walks the Folio, so only when a copy arrived or went: every autosave
         // is a change event, and walking ten thousand files per keystroke pause is not free.
         if (e.payload.paths.some((p) => p.includes(".sync-conflict-"))) {

@@ -562,7 +562,7 @@ fn snippets_for(text: &str, terms: &[Term], cx: &mut Cx) -> (u32, Vec<SearchSnip
 }
 
 impl Index {
-    fn all_tags(&self) -> Result<HashMap<String, Vec<String>>> {
+    pub(super) fn all_tags(&self) -> Result<HashMap<String, Vec<String>>> {
         let mut stmt = self
             .conn
             .prepare("SELECT n.path, t.tag FROM tags t JOIN notes n ON n.id = t.note")

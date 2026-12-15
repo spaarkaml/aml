@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "@/features/editor/store";
 import { openNoteAt } from "@/features/quickopen/store";
+import { useViewsStore } from "@/features/views/store";
 import { parentDir } from "@/lib/paths";
 import styles from "./SearchPanel.module.css";
 import { useSearchStore } from "./store";
@@ -70,13 +71,24 @@ export function SearchPanel() {
         </p>
       ) : null}
       {query.trim() && !error ? (
-        <p className={styles.summary} data-testid="search-summary">
-          {loading
-            ? "Searching…"
-            : `${total.toLocaleString("en-AU")} ${total === 1 ? "note" : "notes"}${
-                total > results.length ? ` (showing ${results.length})` : ""
-              }`}
-        </p>
+        <div className={styles.summaryRow}>
+          <p className={styles.summary} data-testid="search-summary">
+            {loading
+              ? "Searching…"
+              : `${total.toLocaleString("en-AU")} ${total === 1 ? "note" : "notes"}${
+                  total > results.length ? ` (showing ${results.length})` : ""
+                }`}
+          </p>
+          {/* A search worth keeping is a View (WP-7.6): the same query, as a table. */}
+          <button
+            type="button"
+            className={styles.small}
+            onClick={() => void useViewsStore.getState().create(query)}
+            data-testid="search-save-view"
+          >
+            Save as View
+          </button>
+        </div>
       ) : (
         <p className={styles.help}>{HELP}</p>
       )}

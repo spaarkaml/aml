@@ -385,6 +385,104 @@ const templates = new Map<string, string>([
 ]);
 
 /* ---- note types (WP-3.3): mirrors src-tauri/src/note_types.rs ---- */
+/* ---------------- Views (WP-7.6) ----------------
+   Kept in localStorage rather than a module variable, because the real commands write files
+   in `.aml/views/` and a View has to outlive a reload for the tests to say anything. */
+const VIEWS_KEY = "aml.mock.views";
+
+interface MockView {
+  id: string;
+  name: string;
+  query: string;
+  sort: string;
+  columns: string[];
+}
+
+function mockViews(): MockView[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? "[]") as MockView[];
+    return list.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  } catch {
+    return [];
+  }
+}
+
+/** Front matter as the index holds it: every key with each of its values, as written. */
+function mockPropValues(text: string): Map<string, string[]> {
+  const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+  const unquote = (v: string) => v.trim().replace(/^(["'])(.*)\1$/, "$2");
+  const out = new Map<string, string[]>();
+  let open: string | null = null;
+  for (const line of fm.split("\n")) {
+    const item = /^\s+-\s+(.*)$/.exec(line);
+    if (item && open) {
+      if (item[1]?.trim()) out.get(open)?.push(unquote(item[1]));
+      continue;
+    }
+    const m = /^([A-Za-z_][A-Za-z0-9_-]*):\s*(.*)$/.exec(line);
+    if (!m?.[1]) continue;
+    const key = m[1].toLowerCase();
+    const raw = (m[2] ?? "").trim();
+    open = key;
+    const flow = /^\[(.*)\]$/.exec(raw);
+    out.set(
+      key,
+      flow ? (flow[1] ?? "").split(",").map(unquote).filter(Boolean) : raw ? [unquote(raw)] : [],
+    );
+  }
+  return out;
+}
+
+function mockViewRows(query: string, columns: string[], sort: string) {
+  const found = mockSearchQuery(query, Number.MAX_SAFE_INTEGER);
+  if (found.error) return { rows: [], keys: [], total: 0, error: found.error };
+  const counts = new Map<string, number>();
+  const rows = found.results.map((r) => {
+    const note = notes.get(r.path);
+    const text = note?.text ?? "";
+    const props = mockPropValues(text);
+    for (const key of props.keys())
+      if (key !== "title" && (props.get(key)?.length ?? 0) > 0)
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    const cells = columns.map((column) => {
+      switch (column.toLowerCase()) {
+        case "folder":
+          return [mockParentDir(r.path)];
+        case "words":
+          return [String(mockWords(text))];
+        case "modified":
+          return [String(note?.mtime ?? 0)];
+        case "tags":
+          return mockTagsOf(text).sort();
+        default:
+          return props.get(column.toLowerCase()) ?? [];
+      }
+    });
+    return { path: r.path, title: r.title, cells };
+  });
+  const descending = sort.startsWith("-");
+  const key = (descending ? sort.slice(1) : sort).toLowerCase();
+  const at = columns.findIndex((c) => c.toLowerCase() === key);
+  const byTitle = (a: { title: string }, b: { title: string }) =>
+    a.title.toLowerCase().localeCompare(b.title.toLowerCase());
+  rows.sort((a, b) => {
+    if (at === -1) return descending ? byTitle(b, a) : byTitle(a, b);
+    const [x, y] = [(a.cells[at] ?? []).join(", "), (b.cells[at] ?? []).join(", ")];
+    // An empty cell goes last whichever way the column runs, as it does in Rust.
+    if (!x || !y) return x === y ? byTitle(a, b) : x ? -1 : 1;
+    const [nx, ny] = [Number(x), Number(y)];
+    const order =
+      Number.isFinite(nx) && Number.isFinite(ny)
+        ? nx - ny
+        : x.toLowerCase().localeCompare(y.toLowerCase());
+    return (descending ? -order : order) || byTitle(a, b);
+  });
+  const keys = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([k]) => k);
+  return { rows: rows.slice(0, 2000), keys, total: found.total, error: null };
+}
+
 const TYPES_KEY = "aml.mock.types";
 const TYPE_PALETTE = ["#006078", "#e37c78", "#82bac4", "#7a5c9e", "#4c8b5a", "#c08a2e"];
 
@@ -1457,6 +1555,53 @@ export function installDevMocks(): void {
       case "search_query": {
         if (!state.folio) throw { kind: "noFolioOpen" };
         return mockSearchQuery(String(a.query ?? ""), Number(a.limit ?? 200));
+      }
+      case "views_list":
+        if (!state.folio) throw { kind: "noFolioOpen" };
+        return mockViews();
+      case "view_write": {
+        const view = a.view as MockView;
+        const name = String(view.name ?? "").trim();
+        if (!name) throw { kind: "invalidPath", detail: "a View needs a name" };
+        const list = mockViews();
+        const id =
+          view.id ||
+          mockSlug(
+            name,
+            list.map((v) => v.id),
+          );
+        const columns = [...new Set(view.columns.map((c) => c.trim()).filter(Boolean))].filter(
+          (c) => c !== "title",
+        );
+        const next = { id, name, query: String(view.query ?? "").trim(), sort: view.sort, columns };
+        localStorage.setItem(VIEWS_KEY, JSON.stringify([...list.filter((v) => v.id !== id), next]));
+        return mockViews();
+      }
+      case "view_delete":
+        localStorage.setItem(
+          VIEWS_KEY,
+          JSON.stringify(mockViews().filter((v) => v.id !== String(a.id))),
+        );
+        return mockViews();
+      case "view_rows":
+        if (!state.folio) throw { kind: "noFolioOpen" };
+        return mockViewRows(
+          String(a.query ?? ""),
+          (a.columns as string[]) ?? [],
+          String(a.sort ?? ""),
+        );
+      case "view_cell_write": {
+        const notePath = String(a.path);
+        const current = notes.get(notePath);
+        if (!current) throw { kind: "notFound", detail: notePath };
+        const key = String(a.key);
+        if ((mockPropValues(current.text).get(key.toLowerCase())?.length ?? 0) > 1)
+          throw { kind: "invalidPath", detail: `${key} holds several values in this note` };
+        notes.set(notePath, {
+          text: mockSetFm(current.text, [[key, String(a.value)]]),
+          mtime: Date.now(),
+        });
+        return null;
       }
       case "boundings_list":
         if (!state.folio) throw { kind: "noFolioOpen" };

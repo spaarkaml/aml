@@ -11,6 +11,7 @@ import { useSettingsStore } from "@/features/settings/store";
 import { useTagsStore } from "@/features/tags/store";
 import { useTemplatesStore } from "@/features/templates/store";
 import { useTypesStore } from "@/features/types/store";
+import { useViewsStore } from "@/features/views/store";
 import { useTabsStore } from "./store";
 
 /**
@@ -36,6 +37,7 @@ export function useTabsSync(): void {
       void useDailyStore.getState().refresh();
       void useTemplatesStore.getState().refresh();
       void useBoundingsStore.getState().refresh();
+      void useViewsStore.getState().refresh();
       void useAppearanceStore.getState().load();
       void useSettingsStore.getState().load();
     } else {
@@ -45,6 +47,7 @@ export function useTabsSync(): void {
       useDailyStore.getState().clear();
       useTemplatesStore.getState().clear();
       useBoundingsStore.getState().clear();
+      useViewsStore.getState().clear();
       useProjectStore.getState().clear();
       useAppearanceStore.getState().clear();
       useSettingsStore.getState().clear();

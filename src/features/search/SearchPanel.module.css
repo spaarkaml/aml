@@ -39,6 +39,14 @@
   color: var(--aml-accent);
 }
 
+/* The count, and the way to keep the search. */
+.summaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aml-space-2);
+}
+
 .summary {
   color: var(--aml-text-3);
   font-variant-numeric: tabular-nums;

@@ -28,6 +28,7 @@ import { useSyncStore } from "@/features/sync/store";
 import { useTabsStore } from "@/features/tabs/store";
 import { useTagsStore } from "@/features/tags/store";
 import { useUpdateStore } from "@/features/update/store";
+import { useViewsStore } from "@/features/views/store";
 import { useWritingStore } from "@/features/writing/store";
 
 /** Single source of truth for shell shortcuts; the e2e suite presses each one. */
@@ -216,6 +217,14 @@ export const BLOCK_COMMANDS: Command[] = BLOCK_ITEMS.map((item) => ({
 }));
 
 export const SHELL_COMMANDS: Command[] = [
+  {
+    id: "view.new",
+    title: "New View…",
+    group: "View",
+    run: () => {
+      if (useFolioStore.getState().folio) void useViewsStore.getState().create();
+    },
+  },
   {
     id: "folio.open",
     title: "Open Folio…",

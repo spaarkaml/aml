@@ -8,6 +8,7 @@ import { useLayoutStore } from "@/features/layout/store";
 import { useProjectStore } from "@/features/project/store";
 import { openNoteAt } from "@/features/quickopen/store";
 import { useTabsStore } from "@/features/tabs/store";
+import { useViewsStore } from "@/features/views/store";
 import { baseName, parentDir } from "@/lib/paths";
 import styles from "./Overview.module.css";
 
@@ -27,6 +28,9 @@ export function Overview() {
   const openDaily = useDailyStore((s) => s.open);
   const recent = useTabsStore((s) => s.current().recents ?? []);
   const openPanel = useLayoutStore((s) => s.openPanel);
+  const views = useViewsStore((s) => s.list);
+  const openView = useViewsStore((s) => s.open);
+  const createView = useViewsStore((s) => s.create);
   const today = todayIso();
   const week = weekOf(today);
   const has = new Set(dates);
@@ -126,6 +130,51 @@ export function Overview() {
           </ul>
         )}
         {projects.length > 0 ? <NewProject /> : null}
+      </section>
+
+      <section className={styles.section}>
+        <h2 className={styles.title}>Views</h2>
+        {views.length === 0 ? (
+          <p className={styles.empty}>
+            A View is a saved search shown as a table — every character with their role, every
+            chapter with its status — one row per note and a column for each property.{" "}
+            <button
+              type="button"
+              className={styles.newProject}
+              onClick={() => void createView()}
+              data-testid="new-view"
+            >
+              New View…
+            </button>
+          </p>
+        ) : (
+          <>
+            <ul className={styles.tiles} data-testid="overview-views">
+              {views.map((v) => (
+                <li key={v.id}>
+                  <button
+                    type="button"
+                    className={styles.tile}
+                    onClick={() => void openView(v.id)}
+                    title={v.query}
+                    data-testid={`overview-view-${v.id}`}
+                  >
+                    <span className={styles.tileName}>{v.name}</span>
+                    <span className={styles.tileCount}>{v.query || "no query yet"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className={styles.newProject}
+              onClick={() => void createView()}
+              data-testid="new-view"
+            >
+              New View…
+            </button>
+          </>
+        )}
       </section>
 
       {/* What you were last writing, and the shape of the whole Folio next to it. */}
