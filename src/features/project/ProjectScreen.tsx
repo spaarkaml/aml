@@ -25,17 +25,20 @@ export function ProjectScreen() {
   const screen = useProjectStore((s) => s.screen);
   const show = useProjectStore((s) => s.show);
   const path = useEditorStore((s) => s.path);
+  const version = useEditorStore((s) => s.docVersion);
 
   // Opening a note is how you leave: clicking a card, a Binder row or a tab puts you in the
-  // editor, and the screen should not still be in front of it. Only a *change* of note does
-  // that — the screen opens over whatever was already there.
-  const was = useRef(path);
+  // editor, and the screen should not still be in front of it. Only a note being *opened*
+  // does that — the screen opens over whatever was already there, and renaming the note that
+  // is open behind it, from its card, moves its path without anyone having gone anywhere.
+  // `docVersion` is what tells the two apart: it moves when a note is read into the editor
+  // and at no other time.
+  const was = useRef({ path, version });
   useEffect(() => {
-    if (path !== was.current) {
-      was.current = path;
-      show(null);
-    }
-  }, [path, show]);
+    const opened = path !== null && path !== was.current.path && version !== was.current.version;
+    was.current = { path, version };
+    if (opened) show(null);
+  }, [path, version, show]);
 
   if (!project || !screen) return null;
 

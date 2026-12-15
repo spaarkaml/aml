@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { BinderItem, Project } from "@/ipc";
 import {
+  ALL_LOOSE,
+  binderWith,
   CARD_COLOURS,
   cardColour,
   colourScale,
   dropPlan,
   groupsOf,
+  LOOSE,
   nestPlan,
+  orderWith,
+  renamePlan,
   statsOf,
   statusesOf,
+  valuesOf,
 } from "./project";
 import { titleOf } from "./split";
 
@@ -74,6 +80,31 @@ describe("what a Project adds up to", () => {
     expect(groups[1]?.items.map((i) => i.name)).toEqual(["01 Arrival", "02 The road"]);
   });
 
+  it("heads documents in no part by what they are, wherever in the book they stand", () => {
+    // After the last part is not "before the first part", which is what this used to say.
+    const after = project([...book().binder, item("notes.md"), item("ideas.md")]);
+    expect(groupsOf(after).map((g) => [g.name, g.items.length])).toEqual([
+      ["part one", 2],
+      ["part two", 1],
+      [LOOSE, 2],
+    ]);
+    // With no parts at all, "not in a part" would be every document there is.
+    expect(groupsOf(project([item("a.md"), item("b.md")])).map((g) => g.name)).toEqual([ALL_LOOSE]);
+  });
+
+  it("offers the labels and statuses already in use, each once", () => {
+    const p = project([
+      item("a.md", { status: "revised", label: "Scene" }),
+      item("b.md", { status: " drafting ", label: "scene" }),
+      item("c.md", { status: "drafting" }),
+      item("part", { status: "not a document" }),
+    ]);
+    expect(valuesOf(p, "status")).toEqual(["drafting", "revised"]);
+    // The first spelling met is the one offered, so the list steers towards it.
+    expect(valuesOf(p, "label")).toEqual(["Scene"]);
+    expect(valuesOf(null, "label")).toEqual([]);
+  });
+
   it("counts by status, most words first, with the unset ones last", () => {
     const rows = statusesOf(
       project([
@@ -94,6 +125,128 @@ describe("what a Project adds up to", () => {
     expect(cardColour("Scene")).toBe(cardColour("scene "));
     expect(cardColour("Scene")).not.toBe(cardColour("Interview"));
     expect(cardColour("  ")).toBeNull();
+  });
+});
+
+describe("a new item's place in the Binder", () => {
+  it("is the end of the part it was added to, under that part's last document", () => {
+    const nested = project([
+      item("part one"),
+      item("part one/01.md"),
+      item("part one/scenes"),
+      item("part one/scenes/02.md"),
+      item("part two"),
+    ]);
+    expect(orderWith(nested, "part one/New.md", "part one")).toEqual([
+      "part one",
+      "part one/01.md",
+      "part one/scenes",
+      "part one/scenes/02.md",
+      "part one/New.md",
+      "part two",
+    ]);
+    // A part with nothing in it yet takes its first.
+    expect(orderWith(nested, "part two/New.md", "part two").slice(-2)).toEqual([
+      "part two",
+      "part two/New.md",
+    ]);
+  });
+
+  it("is last of all at the top of the Project, or after the loose documents it joined", () => {
+    const p = project([item("a.md"), item("b.md"), item("part one"), item("part one/01.md")]);
+    expect(orderWith(p, "New.md", "")).toEqual([
+      "a.md",
+      "b.md",
+      "part one",
+      "part one/01.md",
+      "New.md",
+    ]);
+    // Added among the documents before the part, it stays with them — named by any of them.
+    expect(orderWith(p, "New.md", "", "a.md")).toEqual([
+      "a.md",
+      "b.md",
+      "New.md",
+      "part one",
+      "part one/01.md",
+    ]);
+    // An anchor that is no longer there is no reason to fail: last of all.
+    expect(orderWith(p, "New.md", "", "gone.md").at(-1)).toBe("New.md");
+  });
+
+  it("lists it once when the Binder has already found it in the folder", () => {
+    // Read between the file being made and the order being written, it is there already —
+    // unlisted, so sorted by its name.
+    const p = project([item("Aardvark.md"), item("m.md"), item("z.md")]);
+    expect(orderWith(p, "Aardvark.md", "")).toEqual(["m.md", "z.md", "Aardvark.md"]);
+  });
+});
+
+describe("a note the Binder has not re-read yet", () => {
+  it("is given a row at the end of its part, as a document of that part", () => {
+    const rows = binderWith(book(), "The Salt Road/part one/Untitled.md");
+    expect(rows.map((i) => i.rel)).toEqual([
+      "part one",
+      "part one/01 Arrival.md",
+      "part one/02 The road.md",
+      "part one/Untitled.md",
+      "part two",
+      "part two/03 Salt.md",
+    ]);
+    expect(rows[3]).toMatchObject({ name: "Untitled", kind: "note", depth: 1, include: true });
+    // At the top of the Project it is last of all, and a folder is a part.
+    expect(binderWith(book(), "The Salt Road/New folder").at(-1)).toMatchObject({
+      rel: "New folder",
+      kind: "folder",
+      depth: 0,
+    });
+  });
+
+  it("is not invented where the Binder would not show it", () => {
+    const p = { ...book(), bible: "The Salt Road/bible" };
+    // Already a row; in another Project or none; in the story bible; in a part not yet known.
+    for (const path of [
+      "The Salt Road/part one/01 Arrival.md",
+      "Thesis/Untitled.md",
+      "Untitled.md",
+      "The Salt Road/bible/character/Untitled.md",
+      "The Salt Road/part nine/Untitled.md",
+    ]) {
+      expect(binderWith(p, path)).toBe(p.binder);
+    }
+  });
+});
+
+describe("a rename, as the manifest has to follow it", () => {
+  it("keeps a document's place and keeps it out of the compile if it was out", () => {
+    const plan = renamePlan(book(), "part one/02 The road.md", "part one/02 East.md");
+    expect(plan?.order).toEqual([
+      "part one",
+      "part one/01 Arrival.md",
+      "part one/02 East.md",
+      "part two",
+      "part two/03 Salt.md",
+    ]);
+    expect(plan?.excluded).toEqual([
+      { from: "part one/02 The road.md", to: "part one/02 East.md" },
+    ]);
+  });
+
+  it("carries everything under a renamed part, and only the part's own line when it is out", () => {
+    const out = project([
+      item("part one", { include: false }),
+      // Out because the part is: the manifest has no line for these to move.
+      item("part one/01.md", { include: false }),
+      item("part one/02.md", { include: false }),
+      item("part two"),
+    ]);
+    const plan = renamePlan(out, "part one", "act one");
+    expect(plan?.order).toEqual(["act one", "act one/01.md", "act one/02.md", "part two"]);
+    expect(plan?.excluded).toEqual([{ from: "part one", to: "act one" }]);
+  });
+
+  it("has nothing to say about what is not in the Binder", () => {
+    expect(renamePlan(book(), "bible/character/Mara.md", "bible/character/Mara K.md")).toBeNull();
+    expect(renamePlan(book(), "part two", "part two")).toBeNull();
   });
 });
 

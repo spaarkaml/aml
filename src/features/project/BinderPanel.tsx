@@ -1,17 +1,24 @@
-import { type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Icon } from "@/app/icons";
+import { InlineField } from "@/app/ui/InlineField";
 import { useEditorStore } from "@/features/editor/store";
-import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
-import { freeName, useFolioStore } from "@/features/folio/store";
+import { useBrowserStore } from "@/features/folio/browserStore";
 import { useTabsStore } from "@/features/tabs/store";
 import type { BinderItem } from "@/ipc";
-import { joinPath, parentDir } from "@/lib/paths";
 import styles from "./BinderPanel.module.css";
+import { CardMenu, type Point, RenameField } from "./CardMenu";
+import { binderWith, isWithinRel } from "./project";
 import { useProjectStore } from "./store";
 
 const DRAG_TYPE = "application/x-aml-binder";
 /** Where in a row a drop lands: the outer thirds reorder, a folder's middle nests. */
 type Band = "before" | "into" | "after";
+
+/** What is being named in place: a new document or part, at the end of `parent` ("" = the top). */
+interface Adding {
+  kind: "note" | "folder";
+  parent: string;
+}
 
 /**
  * The Binder (WP-5.2): the Project's documents in reading order, which is the order a
@@ -20,21 +27,84 @@ type Band = "before" | "into" | "after";
  */
 export function BinderPanel() {
   const project = useProjectStore((s) => s.project);
+  const screen = useProjectStore((s) => s.screen);
   const leave = useProjectStore((s) => s.leave);
   const show = useProjectStore((s) => s.show);
-  const createNote = useFolioStore((s) => s.createNote);
-  const createFolder = useFolioStore((s) => s.createFolder);
+  const addBible = useProjectStore((s) => s.addBible);
+  const addDocument = useProjectStore((s) => s.addDocument);
+  const addPart = useProjectStore((s) => s.addPart);
   const refresh = useProjectStore((s) => s.refresh);
-  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const openTab = useTabsStore((s) => s.open);
+  // The Binder is the Browser while a Project is open, so the rename the Browser is asked
+  // for — F2, a new `Untitled` note — is shown here, on the row it names.
+  const renaming = useBrowserStore((s) => s.renaming);
+  const startRename = useBrowserStore((s) => s.startRename);
+  const [menu, setMenu] = useState<(Point & { path: string }) | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
+
+  // A note made a moment ago (⌘N) is in the folder before the Binder has re-read it. Its row
+  // is drawn at once all the same: the name field on it has to have the caret before the
+  // editor opening behind it looks for somewhere to put its own, and a re-read is a round
+  // trip too late for that.
+  const rows = project && renaming ? binderWith(project, renaming) : (project?.binder ?? []);
+  const shown = renaming !== null && rows.some((i) => i.path === renaming);
+  const known = renaming !== null && !!project?.binder.some((i) => i.path === renaming);
+  const projectPath = project?.path ?? null;
+  useEffect(() => {
+    if (!renaming || known || !projectPath) return;
+    let stale = false;
+    void (async () => {
+      if (shown) await refresh();
+      if (stale || useBrowserStore.getState().renaming !== renaming) return;
+      // Not a row here even now — it is outside this book, or in its story bible — so there
+      // is nowhere for the field to be. A rename left asked-for and never shown would
+      // otherwise wait for ever, and hold the note's auto-title back with it (WP-3.12).
+      const now = useProjectStore.getState().project;
+      if (!now?.binder.some((i) => i.path === renaming)) startRename(null);
+    })();
+    return () => {
+      stale = true;
+    };
+  }, [renaming, known, shown, projectPath, refresh, startRename]);
 
   if (!project) return null;
 
-  const add = async (kind: "note" | "folder", dir: string) => {
-    if (kind === "note") await createNote(dir);
-    else await createFolder(dir);
-    await refresh();
-  };
+  const menuItem = menu ? project.binder.find((i) => i.path === menu.path) : undefined;
+  // A new row is drawn where it will land: under the last thing in its part.
+  const addAfter = adding?.parent
+    ? rows.reduce((at, item, i) => (isWithinRel(item.rel, adding.parent) ? i : at), -1)
+    : rows.length - 1;
+  const addDepth = adding?.parent ? (rows.find((i) => i.rel === adding.parent)?.depth ?? 0) + 1 : 0;
+
+  const field = adding ? (
+    <li className={styles.row} key="binder-add">
+      <InlineField
+        // One field per thing being named: asking for a part while naming a document is a
+        // new field, not the old one relabelled with half a name in it.
+        key={`${adding.kind}:${adding.parent}`}
+        placeholder={adding.kind === "note" ? "Name the document" : "Name the part"}
+        label={adding.kind === "note" ? "Name the new document" : "Name the new part"}
+        testId="add-to-binder"
+        className={styles.rename}
+        style={{ marginLeft: 6 + addDepth * 14 }}
+        // With a Project screen up the Binder is a list beside the planning, and a list is
+        // added to more than once. With the editor up, a new document is for writing in:
+        // it is named, and then it is opened.
+        keepOpen={adding.kind === "folder" || screen !== null}
+        onCommit={async (name) => {
+          if (adding.kind === "folder") {
+            await addPart(name, adding.parent);
+            return;
+          }
+          const stay = useProjectStore.getState().screen !== null;
+          if (!stay) setAdding(null);
+          const path = await addDocument(name, adding.parent);
+          if (path && !stay) openTab(path);
+        }}
+        onCancel={() => setAdding(null)}
+      />
+    </li>
+  ) : null;
 
   return (
     <div className={styles.binder} data-testid="binder">
@@ -62,40 +132,72 @@ export function BinderPanel() {
       </div>
 
       <div className={styles.toolbar}>
-        <button type="button" onClick={() => void add("note", project.path)}>
+        <button
+          type="button"
+          onClick={() => setAdding({ kind: "note", parent: "" })}
+          data-testid="binder-add-document"
+        >
           + Document
         </button>
-        <button type="button" onClick={() => void add("folder", project.path)}>
+        <button
+          type="button"
+          onClick={() => setAdding({ kind: "folder", parent: "" })}
+          data-testid="binder-add-part"
+        >
           + Part
         </button>
+      </div>
+      <div className={styles.toolbar}>
         <button type="button" onClick={() => show("corkboard")} data-testid="open-corkboard">
           Corkboard
         </button>
         <button type="button" onClick={() => show("threads")} data-testid="open-threads">
           Threads
         </button>
+        {/* Nothing is seeded (WP-5.9): until a story bible is asked for, this is where to ask. */}
+        {project.bible ? (
+          <button type="button" onClick={() => show("appearances")} data-testid="open-appearances">
+            Appearances
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void addBible()}
+            title="Characters, places, factions and items as notes beside the manuscript, and where each turns up in it"
+            data-testid="binder-bible-add"
+          >
+            + Story Bible
+          </button>
+        )}
       </div>
 
-      {project.binder.length === 0 ? (
+      {rows.length === 0 && !adding ? (
         <p className={styles.empty}>
           Nothing in this Project yet. Add a document, or drop notes into its folder.
         </p>
       ) : (
         <ul className={styles.rows} data-testid="binder-rows">
-          {project.binder.map((item) => (
+          {addAfter === -1 ? field : null}
+          {rows.flatMap((item, i) => [
             <Row
               key={item.rel}
               item={item}
-              renaming={renaming === item.rel}
-              startRename={setRenaming}
-              openMenu={setMenu}
-              add={add}
-            />
-          ))}
+              renaming={renaming === item.path}
+              startRename={startRename}
+              openMenu={(at) => setMenu({ ...at, path: item.path })}
+            />,
+            i === addAfter ? field : null,
+          ])}
         </ul>
       )}
-      {menu ? (
-        <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />
+      {menu && menuItem ? (
+        <CardMenu
+          at={menu}
+          item={menuItem}
+          onRename={() => startRename(menuItem.path)}
+          onAdd={(kind) => setAdding({ kind, parent: menuItem.rel })}
+          onClose={() => setMenu(null)}
+        />
       ) : null}
     </div>
   );
@@ -104,40 +206,18 @@ export function BinderPanel() {
 interface RowProps {
   item: BinderItem;
   renaming: boolean;
-  startRename: (rel: string | null) => void;
-  openMenu: (m: { x: number; y: number; items: MenuItem[] }) => void;
-  add: (kind: "note" | "folder", dir: string) => Promise<void>;
+  startRename: (path: string | null) => void;
+  openMenu: (at: Point) => void;
 }
 
-function Row({ item, renaming, startRename, openMenu, add }: RowProps) {
+function Row({ item, renaming, startRename, openMenu }: RowProps) {
   const openTab = useTabsStore((s) => s.open);
   const current = useEditorStore((s) => s.path === item.path);
   const include = useProjectStore((s) => s.include);
   const drop = useProjectStore((s) => s.drop);
   const nest = useProjectStore((s) => s.nest);
-  const trash = useFolioStore((s) => s.trash);
-  const refresh = useProjectStore((s) => s.refresh);
   const [band, setBand] = useState<Band | null>(null);
   const isFolder = item.kind === "folder";
-
-  const items: MenuItem[] = [
-    ...(isFolder
-      ? [
-          { label: "New Document", run: () => void add("note", item.path) },
-          { label: "New Part", run: () => void add("folder", item.path) },
-        ]
-      : []),
-    { label: "Rename", run: () => startRename(item.rel) },
-    {
-      label: item.include ? "Leave out of the compile" : "Include in the compile",
-      run: () => void include(item.rel, !item.include),
-    },
-    {
-      label: "Move to Trash…",
-      run: () => void trash(item.path).then(() => refresh()),
-      danger: true,
-    },
-  ];
 
   const bandOf = (e: DragEvent<HTMLElement>): Band => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -149,7 +229,12 @@ function Row({ item, renaming, startRename, openMenu, add }: RowProps) {
   if (renaming) {
     return (
       <li className={styles.row}>
-        <RenameField item={item} onDone={() => startRename(null)} />
+        <RenameField
+          item={item}
+          testId="binder-rename"
+          className={styles.rename}
+          onDone={() => startRename(null)}
+        />
       </li>
     );
   }
@@ -190,13 +275,13 @@ function Row({ item, renaming, startRename, openMenu, add }: RowProps) {
         onKeyDown={(e: KeyboardEvent) => {
           if (e.key === "F2") {
             e.preventDefault();
-            startRename(item.rel);
+            startRename(item.path);
           }
         }}
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          openMenu({ x: e.clientX, y: e.clientY, items });
+          openMenu({ x: e.clientX, y: e.clientY });
         }}
       >
         <Icon name={isFolder ? "folder" : "file"} size={13} className={styles.kind} />
@@ -216,54 +301,5 @@ function Row({ item, renaming, startRename, openMenu, add }: RowProps) {
         <Icon name="check" size={11} />
       </button>
     </li>
-  );
-}
-
-/** Inline rename, matching the Browser's: Enter commits, Escape cancels, blur commits. */
-function RenameField({ item, onDone }: { item: BinderItem; onDone: () => void }) {
-  const rename = useFolioStore((s) => s.rename);
-  const tree = useFolioStore((s) => s.tree);
-  const refresh = useProjectStore((s) => s.refresh);
-  const [value, setValue] = useState(item.name);
-  const ref = useRef<HTMLInputElement>(null);
-  const done = useRef(false);
-
-  useEffect(() => {
-    ref.current?.focus();
-    ref.current?.select();
-  }, []);
-
-  const commit = async () => {
-    if (done.current) return;
-    done.current = true;
-    const name = value.trim().replace(/[/\\]/g, "-");
-    onDone();
-    if (!name || name === item.name) return;
-    const dir = parentDir(item.path);
-    const isNote = item.kind === "note";
-    await rename(item.path, joinPath(dir, freeName(tree, dir, name, isNote ? ".md" : "")));
-    await refresh();
-  };
-
-  return (
-    <input
-      ref={ref}
-      className={styles.rename}
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          void commit();
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          done.current = true;
-          onDone();
-        }
-      }}
-      onBlur={() => void commit()}
-      aria-label={`Rename ${item.name}`}
-      data-testid="binder-rename"
-    />
   );
 }

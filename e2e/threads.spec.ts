@@ -58,8 +58,13 @@ test.beforeEach(async ({ page }) => {
 
 test("a book with no threads shows every document waiting for one", async ({ page }) => {
   await expect(page.getByTestId("threads-hint")).toBeVisible();
-  // The top level of the Binder across: two parts, and the document that is in neither.
-  await expect(page.getByTestId("thread-column")).toHaveText(["part one", "part two", "Three"]);
+  // The top level of the Binder across: two parts, and a column for what is in neither —
+  // headed as the Corkboard heads it, and one column however many such documents there are.
+  await expect(page.getByTestId("thread-column")).toHaveText([
+    "part one",
+    "part two",
+    "Not in a part",
+  ]);
   expect(await laneNames(page)).toEqual(["No thread"]);
   await expect(lane(page, "").getByTestId("thread-card")).toHaveCount(4);
   await expect(lane(page, "").getByTestId("thread-stats")).toHaveText("4 documents");
@@ -87,8 +92,16 @@ test("threads are added, joined, left and renamed, and the files say so", async 
   await expect(card(lane(page, ""), "01 Arrival")).toHaveCount(0);
 
   await card(lane(page, ""), "03 Salt").getByTestId("thread-card-menu").click();
+  await page.getByRole("menuitem", { name: "Threads" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Romance" }).click();
   await expect(card(lane(page, "Romance"), "03 Salt")).toBeVisible();
+  // The menu stays for another tick; Escape puts it away.
+  await expect(page.getByRole("menuitemcheckbox", { name: "Romance" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("card-menu")).toHaveCount(0);
   // Present in both parts, absent from the document after them.
   await expect(lane(page, "Romance").getByTestId("thread-stats")).toHaveText(
     "in 2 of 3 · longest gap 1",
@@ -99,6 +112,7 @@ test("threads are added, joined, left and renamed, and the files say so", async 
 
   // One document on two threads, which is where the strands cross.
   await card(lane(page, "Romance"), "01 Arrival").getByTestId("thread-card-menu").click();
+  await page.getByRole("menuitem", { name: "Threads" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Romance" })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -106,6 +120,7 @@ test("threads are added, joined, left and renamed, and the files say so", async 
   await page.getByRole("menuitemcheckbox", { name: "Main plot" }).click();
   await expect(card(lane(page, "Main plot"), "01 Arrival")).toBeVisible();
   await expect(card(lane(page, "Romance"), "01 Arrival")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Dragged to another lane, a card leaves the thread it came from and joins that one.
   await card(lane(page, "Romance"), "03 Salt").dragTo(lane(page, "Main plot"));
@@ -168,4 +183,36 @@ test("clicking a card opens its document", async ({ page }) => {
   await card(lane(page, ""), "03 Salt").getByTitle("Open 03 Salt").click();
   await expect(page.getByRole("tab", { selected: true })).toContainText("03 Salt");
   await expect(page.getByTestId("threads")).toHaveCount(0);
+});
+
+test("a card on a thread has the menu every card has, and is renamed where it stands", async ({
+  page,
+}) => {
+  // No threads yet, and the menu is still there: it is the card's, not the threads'.
+  const salt = card(lane(page, ""), "03 Salt");
+  await expect(salt).toHaveAttribute("data-path", SALT);
+  await salt.click({ button: "right" });
+  await expect(page.getByTestId("card-menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Rename",
+    "Threads",
+    "Leave out of the compile",
+    "Move to Trash…",
+  ]);
+  await expect(page.getByRole("menuitem", { name: "Threads" })).toBeDisabled();
+
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByTestId("thread-card-rename").fill("03 The pans");
+  await page.getByTestId("thread-card-rename").press("Enter");
+  await expect(card(lane(page, ""), "03 The pans")).toBeVisible();
+  // Still on the Threads screen, and it is the file that was renamed.
+  await expect(page.getByTestId("threads")).toBeVisible();
+  const notes = await mockNotes(page);
+  expect(notes[`${PROJECT}/part two/03 The pans.md`]).toContain("# Salt");
+  expect(notes[SALT]).toBeUndefined();
+
+  // Left out of the compile from the same menu, and the card says so.
+  await card(lane(page, ""), "03 The pans").getByTestId("thread-card-menu").click();
+  await page.getByRole("menuitem", { name: "Leave out of the compile" }).click();
+  await expect(card(lane(page, ""), "03 The pans")).toHaveAttribute("data-out", "");
 });

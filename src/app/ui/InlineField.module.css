@@ -1,0 +1,20 @@
+/* The name field that appears in place (see InlineField.tsx). `:where` keeps the rule at no
+   specificity, so a class passed in for sizing or placement wins whichever stylesheet the
+   bundler happens to put first. The focus ring is the one every input gets, from global.css. */
+:where(.field) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--aml-row-sm);
+  font: inherit;
+  font-size: var(--aml-size-md);
+  padding: 0 var(--aml-space-15);
+  border: 1px solid var(--aml-primary);
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  color: var(--aml-text);
+}
+
+:where(.field)::placeholder {
+  color: var(--aml-text-3);
+}

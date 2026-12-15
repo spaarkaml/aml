@@ -92,43 +92,70 @@ export function isWithinRel(rel: string, ancestor: string): boolean {
   return ancestor !== "" && (rel === ancestor || rel.startsWith(`${ancestor}/`));
 }
 
+/** What documents in no part are headed, on every screen that groups by part. */
+export const LOOSE = "Not in a part";
+/** The same in a Project with no parts at all, where "not in a part" would be every one. */
+export const ALL_LOOSE = "Documents";
+
 export interface Group {
   /** The part this group is under, or null for documents at the top of the Project. */
   part: BinderItem | null;
+  /** Its heading: the part's name, or what documents in no part are called. */
+  name: string;
   items: BinderItem[];
   words: number;
 }
 
 /**
  * The Binder as parts with their documents. A part's group holds every document under it,
- * however deeply — a sub-part is still that part's words.
+ * however deeply — a sub-part is still that part's words. Documents at the top of the
+ * Project that stand next to each other share a group, wherever in the book they are: before
+ * the first part, between two, or after the last.
  */
 export function groupsOf(project: Project | null): Group[] {
   if (!project) return [];
+  const loose = project.binder.some((i) => i.kind === "folder" && i.depth === 0)
+    ? LOOSE
+    : ALL_LOOSE;
   const groups: Group[] = [];
   let current: Group | null = null;
   for (const item of project.binder) {
     if (item.kind === "folder" && item.depth === 0) {
-      current = { part: item, items: [], words: 0 };
+      current = { part: item, name: item.name, items: [], words: 0 };
       groups.push(current);
       continue;
     }
     if (item.depth === 0) {
       // A document at the top of the Project belongs to no part.
       if (!current || current.part !== null) {
-        current = { part: null, items: [], words: 0 };
+        current = { part: null, name: loose, items: [], words: 0 };
         groups.push(current);
       }
     }
     if (item.kind !== "note") continue;
     if (!current) {
-      current = { part: null, items: [], words: 0 };
+      current = { part: null, name: loose, items: [], words: 0 };
       groups.push(current);
     }
     current.items.push(item);
     current.words += item.words;
   }
   return groups;
+}
+
+/**
+ * The labels, or the statuses, already in use in the Project: each once, in alphabetical
+ * order. They are free text, so the only vocabulary there is is the one already typed — and
+ * offering it back is what keeps "drafting" from becoming "Drafting" and "draft" as well.
+ */
+export function valuesOf(project: Project | null, key: "label" | "status"): string[] {
+  const seen = new Map<string, string>();
+  for (const item of project?.binder ?? []) {
+    if (item.kind !== "note") continue;
+    const value = item[key].trim();
+    if (value && !seen.has(value.toLowerCase())) seen.set(value.toLowerCase(), value);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
 export interface ProjectStats {
@@ -246,6 +273,112 @@ export function nestPlan(project: Project, from: string, folder: string): DropPl
   order.splice(at + 1, 0, rel);
 
   return { move: { from: source.path, to: `${project.path}/${rel}` }, order };
+}
+
+/**
+ * The Binder's order with a new item `rel` written into it where it was added, so that it
+ * stays there. An item the manifest has never listed sorts by its name, after everything
+ * that is listed: a card added at the end of a part would jump the first time it was
+ * renamed, and again when anything else was dragged.
+ *
+ * In the part `parent` it goes after the last thing under that part. At the top of the
+ * Project (`parent` empty) it goes at the end of the run of loose documents `anchor` stands
+ * in — the group it was added to — or last of all when there is no such run.
+ */
+export function orderWith(
+  project: Project,
+  rel: string,
+  parent: string,
+  anchor?: string,
+): string[] {
+  const order = project.binder.map((i) => i.rel).filter((r) => r !== rel);
+  let at = order.length - 1;
+  if (parent) {
+    const part = order.indexOf(parent);
+    if (part !== -1) {
+      at = part;
+      while (order[at + 1] !== undefined && isWithinRel(order[at + 1] as string, parent)) at += 1;
+    }
+  } else if (anchor) {
+    const items = project.binder.filter((i) => i.rel !== rel);
+    let i = items.findIndex((item) => item.rel === anchor && item.depth === 0);
+    if (i !== -1 && items[i]?.kind === "note") {
+      while (items[i + 1]?.depth === 0 && items[i + 1]?.kind === "note") i += 1;
+      at = i;
+    }
+  }
+  order.splice(at + 1, 0, rel);
+  return order;
+}
+
+/**
+ * The Binder with a row for `path` (Folio-relative) in it, when that is something in the
+ * Project the Binder has not re-read yet: a note made a moment ago, which is in the folder
+ * before it is in the list. It is put at the end of its part, which is where a document the
+ * manifest has never listed is most likely to be found once the Binder is read again.
+ *
+ * The same list comes back when there is nothing to add: the path is already a row, is not
+ * under the Project, is in its story bible, or is in a part the Binder does not know.
+ */
+export function binderWith(project: Project, path: string): BinderItem[] {
+  const binder = project.binder;
+  if (!path.startsWith(`${project.path}/`) || binder.some((i) => i.path === path)) return binder;
+  if (project.bible && (path === project.bible || path.startsWith(`${project.bible}/`))) {
+    return binder;
+  }
+  const rel = path.slice(project.path.length + 1);
+  const parent = parentRel(rel);
+  const part = binder.find((i) => i.rel === parent && i.kind === "folder");
+  if (parent && !part) return binder;
+  const isNote = /\.md$/i.test(rel);
+  const file = rel.slice(rel.lastIndexOf("/") + 1);
+  const item: BinderItem = {
+    path,
+    rel,
+    name: isNote ? file.replace(/\.md$/i, "") : file,
+    kind: isNote ? "note" : "folder",
+    depth: part ? part.depth + 1 : 0,
+    include: part ? part.include : true,
+    words: 0,
+    synopsis: "",
+    label: "",
+    status: "",
+    threads: [],
+  };
+  const at = parent
+    ? binder.reduce((last, i, n) => (isWithinRel(i.rel, parent) ? n : last), -1)
+    : binder.length - 1;
+  return [...binder.slice(0, at + 1), item, ...binder.slice(at + 1)];
+}
+
+export interface RenamePlan {
+  /** The whole Binder, project-relative, with the renamed item under its new path. */
+  order: string[];
+  /** Paths a compile was told to leave out that are now somewhere else. */
+  excluded: Array<{ from: string; to: string }>;
+}
+
+/**
+ * What renaming `from` to `to` (both project-relative) means for the manifest, which names
+ * its documents by path: the renamed item — and, when it is a part, everything under it —
+ * keeps its place in the order, and stays out of the compile if it was out. Without this a
+ * renamed document becomes one the manifest has never heard of: it drops to the end of its
+ * part, and goes back into the book.
+ * Null when nothing in the Binder is at `from`.
+ */
+export function renamePlan(project: Project, from: string, to: string): RenamePlan | null {
+  if (from === to || !project.binder.some((i) => i.rel === from)) return null;
+  const moved = (rel: string) =>
+    rel === from ? to : isWithinRel(rel, from) ? to + rel.slice(from.length) : rel;
+  const included = new Map(project.binder.map((i) => [i.rel, i.include]));
+  const excluded = project.binder
+    // Only what is left out in its own right: a document under a part that is out is out
+    // because the part is, and the part's own line is the one that moves.
+    .filter(
+      (i) => !i.include && isWithinRel(i.rel, from) && included.get(parentRel(i.rel)) !== false,
+    )
+    .map((i) => ({ from: i.rel, to: moved(i.rel) }));
+  return { order: project.binder.map((i) => moved(i.rel)), excluded };
 }
 
 /** The Binder's documents, in order — what a compile would read. */

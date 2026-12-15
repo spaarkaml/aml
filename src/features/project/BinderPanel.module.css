@@ -48,7 +48,7 @@
   background: var(--aml-highlight);
 }
 
-/* Two rows of two: what you add to the book, then the screens that show it whole. */
+/* Two rows: what you add to the book, then the screens that show it whole. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -56,11 +56,12 @@
 }
 
 .toolbar button {
-  flex: 1 1 40%;
+  flex: 1 1 30%;
   white-space: nowrap;
   height: var(--aml-row-sm);
   font: inherit;
   font-size: var(--aml-size-xs);
+  padding: 0 var(--aml-space-1);
   border: 0;
   border-radius: var(--aml-radius);
   background: var(--aml-highlight);
@@ -212,14 +213,8 @@
   color: var(--aml-text-2);
 }
 
+/* Where a name is typed in place: the field is InlineField's, the row decides its width. */
 .rename {
-  width: 100%;
-  height: var(--aml-row-sm);
-  font: inherit;
-  font-size: var(--aml-size-md);
-  padding: 0 var(--aml-space-15);
-  border: 1px solid var(--aml-primary);
-  border-radius: var(--aml-radius);
-  background: var(--aml-surface);
-  color: var(--aml-text);
+  flex: 1 1 auto;
+  width: auto;
 }

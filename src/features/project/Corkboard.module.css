@@ -75,6 +75,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--aml-space-3);
+  border-radius: var(--aml-radius-lg);
+}
+
+/* A card held over a part, off its cards: letting go puts it at the end of this part. */
+.group[data-over] {
+  outline: 2px solid var(--aml-primary);
+  outline-offset: var(--aml-space-2);
+  background: var(--aml-highlight);
 }
 
 .partName {
@@ -148,7 +156,49 @@
     var(--aml-shadow-2);
 }
 
+/* The name, and the way into the card's menu at the end of it. */
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--aml-space-1);
+}
+
+.cardRename {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+/* Where the next card is made: a quiet tile that only looks like a card once it is one. */
+.add {
+  align-self: start;
+  display: flex;
+}
+
+.addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: transparent;
+  color: var(--aml-text-3);
+  cursor: default;
+}
+
+.addButton:hover,
+.addButton:focus-visible {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
 .cardTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font: inherit;
   font-size: var(--aml-size-md);
   font-weight: var(--aml-weight-semi);
@@ -206,6 +256,21 @@
   border-radius: var(--aml-radius-pill);
   background: var(--aml-highlight);
   color: var(--aml-text-2);
+}
+
+/* A field with a list of suggestions is given a disclosure arrow of its own, which in a
+   chip this size takes the room the word needs. The list still opens as it is typed in.
+   Two rules because the two engines name the arrow differently, and a selector one of them
+   does not know would throw away a rule it shared with the other. */
+.chip::-webkit-calendar-picker-indicator {
+  width: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+.chip::-webkit-list-button {
+  display: none;
 }
 
 .chip:focus {

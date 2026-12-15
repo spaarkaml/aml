@@ -1,4 +1,5 @@
 import type { BinderItem, Project } from "@/ipc";
+import { groupsOf } from "./project";
 
 /**
  * Everything the Threads screen works out from a Project (WP-5.10), kept apart from the
@@ -10,10 +11,14 @@ import type { BinderItem, Project } from "@/ipc";
  * the cells with nothing in them.
  */
 
-/** One column: a part with the documents under it, or a document at the top of the Project. */
+/** One column: a part with the documents under it, or a run of documents in no part. */
 export interface Column {
-  /** The part, or the document that is a column of its own. */
-  head: BinderItem;
+  /** The part, or null for documents at the top of the Project. */
+  part: BinderItem | null;
+  /** What tells two columns apart: the part's path, or that of the run's first document. */
+  key: string;
+  /** Its heading — the part's name, or what the Corkboard calls documents in no part. */
+  name: string;
   documents: BinderItem[];
 }
 
@@ -27,23 +32,21 @@ export interface Lane {
 export const NO_THREAD = "No thread";
 
 /**
- * The top level of the Binder, in order. A part is one column holding every document under
- * it, however deeply — a sub-part is still that part of the book — and a document at the
- * top level is a column of its own, so a Project with no parts is one column per document.
+ * The top level of the Binder, in order, cut exactly as the Corkboard cuts it (`groupsOf`):
+ * a part is one column holding every document under it, however deeply — a sub-part is still
+ * that part of the book — and documents in no part that stand together share one.
+ *
+ * They used to have a column each, which made a brainstorm of twenty loose cards a table
+ * twenty columns wide with one card in each. A Project with no parts is therefore a single
+ * column, and its threads have no gaps to count until the book has parts to be absent from.
  */
 export function columnsOf(project: Project | null): Column[] {
-  const columns: Column[] = [];
-  let part: Column | null = null;
-  for (const item of project?.binder ?? []) {
-    if (item.depth === 0) {
-      part = item.kind === "folder" ? { head: item, documents: [] } : null;
-      if (part) columns.push(part);
-      else if (item.kind === "note") columns.push({ head: item, documents: [item] });
-      continue;
-    }
-    if (item.kind === "note") part?.documents.push(item);
-  }
-  return columns;
+  return groupsOf(project).map((group) => ({
+    part: group.part,
+    key: group.part?.rel ?? group.items[0]?.rel ?? "",
+    name: group.name,
+    documents: group.items,
+  }));
 }
 
 /** The threads in lane order, then the lane for documents on none of them. */

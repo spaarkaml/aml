@@ -1,9 +1,11 @@
 import { confirm } from "@tauri-apps/plugin-dialog";
-import { type CSSProperties, type DragEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type DragEvent, useState } from "react";
 import { Icon } from "@/app/icons";
+import { InlineField } from "@/app/ui/InlineField";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
 import { useTabsStore } from "@/features/tabs/store";
 import type { BinderItem } from "@/ipc";
+import { CardMenu, CardMenuButton, type Point, RenameField } from "./CardMenu";
 import { colourScale, documentsOf } from "./project";
 import { useProjectStore } from "./store";
 import styles from "./ThreadsScreen.module.css";
@@ -20,7 +22,6 @@ import {
   shiftThread,
   threadStats,
   tidyThreads,
-  toggleThread,
 } from "./threads";
 
 const DRAG_TYPE = "application/x-aml-thread";
@@ -31,9 +32,10 @@ interface Dragged {
   from: string | null;
 }
 
-interface Point {
-  x: number;
-  y: number;
+/** One card of the several a document may have here: the document, and the lane it is in. */
+interface Placed {
+  note: string;
+  lane: string | null;
 }
 
 const sameList = (a: string[], b: string[]) =>
@@ -56,8 +58,10 @@ export function ThreadsScreen() {
   const noteThreads = useProjectStore((s) => s.noteThreads);
   const renameThread = useProjectStore((s) => s.renameThread);
   const [laneMenu, setLaneMenu] = useState<(Point & { items: MenuItem[] }) | null>(null);
-  const [cardMenu, setCardMenu] = useState<(Point & { note: string }) | null>(null);
+  const [cardMenu, setCardMenu] = useState<(Point & Placed) | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  // A document on two threads has two cards; the name is typed on the one that was asked.
+  const [renamingCard, setRenamingCard] = useState<Placed | null>(null);
   const [adding, setAdding] = useState(false);
 
   if (!project) return null;
@@ -136,7 +140,7 @@ export function ThreadsScreen() {
           <colgroup>
             <col className={styles.laneCol} />
             {columns.map((c) => (
-              <col key={c.head.rel} />
+              <col key={c.key} />
             ))}
           </colgroup>
           <thead>
@@ -146,13 +150,13 @@ export function ThreadsScreen() {
               </th>
               {columns.map((c) => (
                 <th
-                  key={c.head.rel}
+                  key={c.key}
                   scope="col"
                   className={styles.column}
-                  title={c.head.name}
+                  title={c.name}
                   data-testid="thread-column"
                 >
-                  {c.head.name}
+                  {c.name}
                 </th>
               ))}
             </tr>
@@ -164,8 +168,9 @@ export function ThreadsScreen() {
                 lane={lane}
                 columns={columns}
                 colour={lane.thread === null ? null : (colours.get(lane.thread) ?? null)}
-                canTag={threads.length > 0}
                 renaming={lane.thread !== null && renaming === lane.thread}
+                renamingCard={renamingCard?.lane === lane.thread ? renamingCard.note : null}
+                onCardRenamed={() => setRenamingCard(null)}
                 onRename={(to) => {
                   setRenaming(null);
                   if (lane.thread !== null && to && to !== lane.thread) {
@@ -175,7 +180,9 @@ export function ThreadsScreen() {
                 onLaneMenu={(at) => {
                   if (lane.thread !== null) setLaneMenu({ ...at, items: laneItems(lane.thread) });
                 }}
-                onCardMenu={(at, item) => setCardMenu({ ...at, note: item.path })}
+                onCardMenu={(at, item) =>
+                  setCardMenu({ ...at, note: item.path, lane: lane.thread })
+                }
                 onDrop={(dragged) => drop(dragged, lane.thread)}
               />
             ))}
@@ -185,10 +192,12 @@ export function ThreadsScreen() {
 
       <div className={styles.add}>
         {adding ? (
-          <NameField
-            initial=""
+          <InlineField
+            placeholder="Thread name"
             label="Name the new thread"
-            onDone={(name) => (name ? add(name) : setAdding(false))}
+            testId="thread-name-input"
+            onCommit={add}
+            onCancel={() => setAdding(false)}
           />
         ) : (
           <button
@@ -212,14 +221,10 @@ export function ThreadsScreen() {
         />
       ) : null}
       {cardMenu && menuItem ? (
-        <TickMenu
+        <CardMenu
           at={cardMenu}
-          threads={threads}
-          on={menuItem.threads}
-          label={`Threads of ${menuItem.name}`}
-          onToggle={(thread) =>
-            void noteThreads(menuItem.path, toggleThread(menuItem.threads, thread))
-          }
+          item={menuItem}
+          onRename={() => setRenamingCard({ note: cardMenu.note, lane: cardMenu.lane })}
           onClose={() => setCardMenu(null)}
         />
       ) : null}
@@ -231,9 +236,10 @@ interface LaneRowProps {
   lane: Lane;
   columns: Column[];
   colour: string | null;
-  /** False while there are no threads, when a card's menu would have nothing in it. */
-  canTag: boolean;
   renaming: boolean;
+  /** The document whose card in this lane is having its name typed, if one is. */
+  renamingCard: string | null;
+  onCardRenamed: () => void;
   onRename: (to: string) => void;
   onLaneMenu: (at: Point) => void;
   onCardMenu: (at: Point, item: BinderItem) => void;
@@ -244,8 +250,9 @@ function LaneRow({
   lane,
   columns,
   colour,
-  canTag,
   renaming,
+  renamingCard,
+  onCardRenamed,
   onRename,
   onLaneMenu,
   onCardMenu,
@@ -289,7 +296,15 @@ function LaneRow({
         }}
       >
         {renaming ? (
-          <NameField initial={lane.name} label={`Rename ${lane.name}`} onDone={onRename} />
+          <InlineField
+            initial={lane.name}
+            placeholder="Thread name"
+            label={`Rename ${lane.name}`}
+            testId="thread-name-input"
+            onCommit={onRename}
+            // Abandoned is "leave it as it was", which an empty name already means here.
+            onCancel={() => onRename("")}
+          />
         ) : (
           <>
             <span className={styles.laneTitle}>
@@ -325,7 +340,7 @@ function LaneRow({
         const cards = cellOf(column, lane.thread);
         return (
           <td
-            key={column.head.rel}
+            key={column.key}
             className={styles.cell}
             data-empty={cards.length === 0 ? "" : undefined}
             data-testid="thread-cell"
@@ -339,7 +354,8 @@ function LaneRow({
                     key={item.rel}
                     item={item}
                     from={lane.thread}
-                    canTag={canTag}
+                    renaming={renamingCard === item.path}
+                    onRenamed={onCardRenamed}
                     onMenu={(at) => onCardMenu(at, item)}
                   />
                 ))}
@@ -365,12 +381,14 @@ function readDragged(raw: string): Dragged | null {
 function Card({
   item,
   from,
-  canTag,
+  renaming,
+  onRenamed,
   onMenu,
 }: {
   item: BinderItem;
   from: string | null;
-  canTag: boolean;
+  renaming: boolean;
+  onRenamed: () => void;
   onMenu: (at: Point) => void;
 }) {
   const openTab = useTabsStore((s) => s.open);
@@ -381,168 +399,39 @@ function Card({
       className={styles.card}
       data-out={item.include ? undefined : ""}
       data-rel={item.rel}
+      data-path={item.path}
       data-testid="thread-card"
       onContextMenu={(e) => {
-        if (!canTag) return;
+        if ((e.target as Element).closest("input")) return;
         e.preventDefault();
         onMenu({ x: e.clientX, y: e.clientY });
       }}
     >
-      <button
-        type="button"
-        className={styles.cardOpen}
-        draggable
-        onDragStart={(e) => {
-          e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ note: item.path, from }));
-          e.dataTransfer.effectAllowed = "move";
-        }}
-        onClick={() => openTab(item.path)}
-        title={`Open ${item.name}`}
-      >
-        <span className={styles.cardName}>{item.name}</span>
-        {synopsis ? <span className={styles.synopsis}>{synopsis}</span> : null}
-      </button>
-      {canTag ? (
+      {renaming ? (
+        <RenameField
+          item={item}
+          testId="thread-card-rename"
+          className={styles.cardRename}
+          onDone={onRenamed}
+        />
+      ) : (
         <button
           type="button"
-          className={styles.more}
-          aria-haspopup="menu"
-          aria-label={`Threads of ${item.name}`}
-          data-testid="thread-card-menu"
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            onMenu({ x: box.left, y: box.bottom + 2 });
+          className={styles.cardOpen}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ note: item.path, from }));
+            e.dataTransfer.effectAllowed = "move";
           }}
+          onClick={() => openTab(item.path)}
+          title={`Open ${item.name}`}
         >
-          <Icon name="chevronDown" size={11} />
+          <span className={styles.cardName}>{item.name}</span>
+          {synopsis ? <span className={styles.synopsis}>{synopsis}</span> : null}
         </button>
-      ) : null}
+      )}
+      {/* The same menu a card has on the Corkboard and a row has in the Binder. */}
+      <CardMenuButton item={item} testId="thread-card-menu" onOpen={onMenu} />
     </li>
-  );
-}
-
-/** A thread's name, typed in place: Enter or leaving the field keeps it, Escape does not. */
-function NameField({
-  initial,
-  label,
-  onDone,
-}: {
-  initial: string;
-  label: string;
-  onDone: (name: string) => void;
-}) {
-  const [value, setValue] = useState(initial);
-  const ref = useRef<HTMLInputElement>(null);
-  const done = useRef(false);
-
-  useEffect(() => {
-    ref.current?.focus();
-    ref.current?.select();
-  }, []);
-
-  const finish = (name: string) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(name.trim());
-  };
-
-  return (
-    <input
-      ref={ref}
-      className={styles.name}
-      value={value}
-      placeholder="Thread name"
-      aria-label={label}
-      data-testid="thread-name-input"
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() => finish(value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          finish(value);
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          // An empty name is "leave it as it was" to both callers.
-          finish("");
-        }
-      }}
-    />
-  );
-}
-
-/**
- * Every thread with a tick against the ones this document is on — how one document is put
- * on two. The Browser's own menu has no ticked items, so this is that menu with one more
- * column; it closes the same ways.
- */
-function TickMenu({
-  at,
-  threads,
-  on,
-  label,
-  onToggle,
-  onClose,
-}: {
-  at: Point;
-  threads: string[];
-  on: string[];
-  label: string;
-  onToggle: (thread: string) => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
-  useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
-  }, []);
-
-  // Keep the menu inside the window.
-  const left = Math.min(at.x, window.innerWidth - 220);
-  const top = Math.max(0, Math.min(at.y, window.innerHeight - threads.length * 28 - 16));
-
-  return (
-    <div
-      ref={ref}
-      className={styles.menu}
-      role="menu"
-      aria-label={label}
-      style={{ left, top }}
-      data-testid="thread-menu"
-    >
-      {threads.map((thread) => {
-        const ticked = on.includes(thread);
-        return (
-          <button
-            key={thread}
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={ticked}
-            className={styles.menuItem}
-            onClick={() => {
-              onClose();
-              onToggle(thread);
-            }}
-          >
-            <span className={styles.tick}>{ticked ? <Icon name="check" size={12} /> : null}</span>
-            <span className={styles.menuLabel}>{thread}</span>
-          </button>
-        );
-      })}
-    </div>
   );
 }

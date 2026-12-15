@@ -37,17 +37,17 @@
   color: var(--aml-text);
 }
 
-.nameField {
-  height: var(--aml-row);
-  width: 22ch;
-  padding: 0 var(--aml-space-2);
-  font: inherit;
-  font-size: var(--aml-size-sm);
-  border: 0;
-  border-radius: var(--aml-radius);
-  background: var(--aml-surface);
+.add[aria-pressed="true"] {
+  background: var(--aml-highlight);
   color: var(--aml-text);
-  box-shadow: var(--aml-shadow-1);
+}
+
+/* The name of the next one, beside the buttons that say which kind it is. */
+.nameField {
+  width: 22ch;
+  height: var(--aml-row);
+  padding: 0 var(--aml-space-2);
+  font-size: var(--aml-size-sm);
 }
 
 .empty {
