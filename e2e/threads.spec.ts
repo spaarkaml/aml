@@ -179,8 +179,13 @@ test("lanes are reordered and removed from their own menu", async ({ page }) => 
   expect(await manifestThreads(page)).toEqual(["Main plot"]);
 });
 
-test("clicking a card opens its document", async ({ page }) => {
-  await card(lane(page, ""), "03 Salt").getByTitle("Open 03 Salt").click();
+test("double-clicking a card opens its document, and clicking only selects it", async ({
+  page,
+}) => {
+  await card(lane(page, ""), "03 Salt").getByTitle("03 Salt — double-click to open").click();
+  await expect(page.getByTestId("threads")).toBeVisible();
+  await expect(card(lane(page, ""), "03 Salt")).toHaveAttribute("data-selected", "");
+  await card(lane(page, ""), "03 Salt").getByTitle("03 Salt — double-click to open").dblclick();
   await expect(page.getByRole("tab", { selected: true })).toContainText("03 Salt");
   await expect(page.getByTestId("threads")).toHaveCount(0);
 });

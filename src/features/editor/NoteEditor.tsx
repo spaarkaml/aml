@@ -86,6 +86,14 @@ export function NoteEditor({ dormant = false }: { dormant?: boolean }) {
     return () => setEditorDormant(false);
   }, [dormant]);
 
+  // Out of sight is out of the keyboard's way too: a focused editor that is hidden would go
+  // on taking the Desk's arrow keys, ⌘↩ and Escape for text editing.
+  useEffect(() => {
+    if (dormant && editor && !editor.isDestroyed && editor.view.hasFocus()) {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+  }, [dormant, editor]);
+
   // Focus once per editor instance, after EditorContent has mounted the view (child effects
   // run first). Focusing earlier — in `onCreate` or a layout effect, before the view is in
   // the document — left ProseMirror ignoring later mouse selections.

@@ -139,7 +139,7 @@ test("a document can be left out of the compile without leaving the Project", as
 
 test("a synopsis typed on a card is written into the note's own front matter", async ({ page }) => {
   await openProject(page);
-  await page.getByTestId("open-corkboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
   await expect(page.getByTestId("corkboard")).toBeVisible();
 
   const card = page.getByTestId("card-part one/01 Arrival.md");
@@ -225,7 +225,7 @@ test("three cards are named in a row on the Corkboard, and stay where they were 
   page,
 }) => {
   await openProject(page);
-  await page.getByTestId("open-corkboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
   const partOne = page.getByTestId("corkboard-group-part one");
 
   // Names whose alphabetical order is not the order they are typed in: a card the manifest
@@ -281,13 +281,13 @@ test("three cards are named in a row on the Corkboard, and stay where they were 
   // Out of the Project and back in: it came from the file, not from the screen.
   await page.getByTestId("binder-leave").click();
   await openProject(page);
-  await page.getByTestId("open-corkboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
   await expect.poll(() => cardNames(page.getByTestId("corkboard-group-part one"))).toEqual(renamed);
 });
 
 test("cards in no part are added under a heading that says what they are", async ({ page }) => {
   await openProject(page);
-  await page.getByTestId("open-corkboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
 
   // "Three" comes after both parts; it used to sit under "Before the first part".
   const loose = page.getByTestId("corkboard-group-").last();
@@ -306,7 +306,7 @@ test("cards in no part are added under a heading that says what they are", async
 test("the card menu renames a card on the Corkboard and puts it on a thread", async ({ page }) => {
   await openProject(page);
   // A thread to tick: they are named on the Threads screen.
-  await page.getByTestId("open-threads").click();
+  await page.getByTestId("project-tab-threads").click();
   await page.getByTestId("thread-add").click();
   await page.getByTestId("thread-name-input").fill("Romance");
   await page.getByTestId("thread-name-input").press("Enter");
@@ -335,7 +335,7 @@ test("the card menu renames a card on the Corkboard and puts it on a thread", as
     .toContain("threads: [Romance]");
 
   // Renamed in place, by right-click this time: the title becomes a field and the card stays.
-  await road.getByTitle("Open 02 The road").click({ button: "right" });
+  await road.getByTitle("02 The road — double-click to open").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await page.getByTestId("card-rename").fill("02 East");
   await page.getByTestId("card-rename").press("Enter");
@@ -375,25 +375,32 @@ test("renaming the card of the note that is open behind the Corkboard does not l
   page,
 }) => {
   await openProject(page);
-  await page.getByTestId("binder-part one/01 Arrival.md").click();
+  // On the Desk a row selects and a double-click opens: open the note on the Page first.
+  await page.getByTestId("binder-part one/01 Arrival.md").dblclick();
   await expect(page.getByRole("tab", { selected: true })).toContainText("01 Arrival");
+  // The Binder's own button on the Page shows the Corkboard, on the note's card.
   await page.getByTestId("open-corkboard").click();
+  await expect(page.getByTestId("corkboard")).toBeVisible();
 
   await page.getByTestId("card-part one/01 Arrival.md").getByTestId("corkboard-card-menu").click();
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await page.getByTestId("card-rename").fill("01 Dusk");
   await page.getByTestId("card-rename").press("Enter");
 
-  // The tab follows the file to its new name, and nobody went anywhere: a rename is not a
-  // note being opened.
-  await expect(page.getByRole("tab", { selected: true })).toContainText("01 Dusk");
+  // The card is still on the Corkboard, selected, under its new name, and nobody went
+  // anywhere: a rename is not a note being opened.
   await expect(page.getByTestId("card-part one/01 Dusk.md")).toBeVisible();
   await expect(page.getByTestId("corkboard")).toBeVisible();
 
-  // Opening one still is how you leave.
-  await page.getByTestId("card-part one/02 The road.md").getByTitle("Open 02 The road").click();
+  // Opening one still is how you leave (the tabs are the Page's: the one for the renamed
+  // note followed the file to its new name).
+  await page
+    .getByTestId("card-part one/02 The road.md")
+    .getByTitle("02 The road — double-click to open")
+    .dblclick();
   await expect(page.getByTestId("corkboard")).toHaveCount(0);
   await expect(page.getByRole("tab", { selected: true })).toContainText("02 The road");
+  await expect(page.getByRole("tab").filter({ hasText: "01 Dusk" })).toHaveCount(1);
 });
 
 test("a document left out of the compile is still out after it is renamed", async ({ page }) => {
@@ -420,7 +427,7 @@ test("a card can be dropped into a part that has no cards", async ({ page }) => 
   await page.getByTestId("add-to-binder").fill("part three");
   await page.getByTestId("add-to-binder").press("Enter");
   await page.getByTestId("add-to-binder").press("Escape");
-  await page.getByTestId("open-corkboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
 
   const empty = page.getByTestId("corkboard-group-part three");
   await expect(empty.locator("[data-path]")).toHaveCount(0);
@@ -434,7 +441,7 @@ test("a card can be dropped into a part that has no cards", async ({ page }) => 
 
 test("a label offers the ones the Project already uses", async ({ page }) => {
   await openProject(page);
-  await page.getByTestId("open-corkboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
   const label = page.getByTestId("label-part one/02 The road.md");
   const list = await label.getAttribute("list");
   expect(list).toBeTruthy();
@@ -490,8 +497,10 @@ test("a part is named in place in the Binder, and never called New folder", asyn
   await expect(page.getByTestId("project-dashboard")).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
 
-  // With the editor up, a new document is for writing in: it is named, then opened.
-  await page.getByTestId("project-close").click();
+  // On the Page a new document is for writing in: it is named, then opened. (⇧⌘L: with
+  // nothing selected on the Desk, that is the Page as it was.)
+  await page.keyboard.press(`${mod}+Shift+L`);
+  await expect(page.getByTestId("layout-toggle")).toHaveText("Page");
   await page.getByTestId("binder-add-document").click();
   await field.fill("Coda");
   await field.press("Enter");
@@ -502,7 +511,7 @@ test("a part is named in place in the Binder, and never called New folder", asyn
 
 test("an Untitled note made inside a Project names itself from its heading", async ({ page }) => {
   await openProject(page);
-  await page.getByTestId("binder-part one/01 Arrival.md").click();
+  await page.getByTestId("binder-part one/01 Arrival.md").dblclick();
   await waitForEditor(page);
 
   // ⌘N beside the open document. The Binder is the Browser here, so the name field it
