@@ -100,8 +100,10 @@ corpus and some 120 adversarial snippets (185 texts; 2 differed at the end):
   the file, so they meet at the next save.
 
 ## Left for Bryce (not built here)
-- ~~Whether Boundings stay beside Projects and Tags~~ — they stay, and come first in the
-  graph (decided 2026-12-16, built here as item 3). What Tags are for is still open.
+- ~~Whether Boundings stay~~ **Decided 2026-12-16: they stay, unchanged.** A Bounding is a
+  thematic category of a note — above Tags, a characterisation of the whole note — that any
+  note may be given and none is put into by where it lives. Nothing in this work package
+  changes them; in the graph a Bounding outranks a Project (item 3).
 - Whether **Label** goes, with the Corkboard coloured by Type instead [M6].
 - Whether the Binder becomes a section of the Browser on the Page too [M2] — it does on the
   Desk (WP-5.12).

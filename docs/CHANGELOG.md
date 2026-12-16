@@ -4,6 +4,8 @@ All notable changes. Format: one entry per work package.
 
 ## Unreleased
 
+- **Boundings are offered for every note again.** 0.6.1 stopped offering them for a Project's notes and Daily notes; a Bounding is a theme a note has, not a place it is kept, so any note can be given any Bounding. "Not now" is still remembered.
+
 ## 0.6.1 — 2026-12-16
 
 ### WP-5.11 — Planning flow (2026-12-16)

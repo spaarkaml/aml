@@ -77,8 +77,10 @@ opened now puts the caret at its end, where the adding happens.
   "null", and changing any other property rewrote it as `role: null`. It is now shown empty
   and written back as it was typed.
 - **A View follows the Folio** (it runs again on a change) and can add a row.
-- **The Bounding prompt** no longer asks about a Project's notes, Daily notes or Templates —
-  they already have somewhere they belong — and "not now" is remembered per device.
+- **The Bounding prompt** remembers "not now" per device. *(As first built it also stopped
+  asking about a Project's notes and Daily notes; that was withdrawn the same day at Bryce's
+  word — a Bounding is a theme a note has, not a place it is kept, so every note is offered
+  them. Only Templates are not asked about.)*
 - **Auto-title** (WP-3.12) never fired for a note made inside a Project or with the Browser
   hidden: `createNote` asked for a rename field that no mounted tree could show or clear.
   A rename is now asked for only where it can be shown (`browserShowsRename()`), and the
