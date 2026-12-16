@@ -72,6 +72,11 @@
   min-height: 9em;
 }
 
+/* Properties is a section of the panel already; the note's own way to it would be a second. */
+.compact .prose :global(.aml-front-matter) {
+  display: none;
+}
+
 /* A title in a column is not a title page. */
 .compact .prose :global(h1) {
   font-size: 1.35em;
