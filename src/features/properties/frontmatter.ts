@@ -46,6 +46,80 @@ export function toYaml(fields: Field[]): string {
   return YAML.stringify(obj, { lineWidth: 0, indent: 2, nullStr: "" }).replace(/\n+$/, "");
 }
 
+/** How one value is written. Never folded, and a line break is `\n` inside quotes: the index
+ * reads a property a line at a time, so a synopsis written as a block would show as `|-`. */
+const ONE_LINE = {
+  lineWidth: 0,
+  indent: 2,
+  nullStr: "",
+  blockQuote: false,
+  flowCollectionPadding: false,
+  doubleQuotedMinMultiLineLength: Number.MAX_SAFE_INTEGER,
+} as const;
+
+/** True when `line` is the top-level `key:` line: not a nested one, not a list item. */
+function isKeyLine(line: string, key: string): boolean {
+  const at = /^("(?:[^"\\]|\\.)*"|'[^']*'|[^\s"'#-][^:]*|-[^\s:][^:]*)\s*:(?:\s|$)/.exec(line)?.[1];
+  return at !== undefined && at.trim().replace(/^(["'])(.*)\1$/, "$2") === key;
+}
+
+/** The key's line and every line that continues it: `front_matter.rs::span`, in TypeScript. */
+function spanOf(lines: string[], key: string): { from: number; to: number } | null {
+  const from = lines.findIndex((l) => isKeyLine(l, key));
+  if (from === -1) return null;
+  const bare = /:\s*$/.test(lines[from] ?? "");
+  let to = from + 1;
+  for (let i = to; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    // A blank line belongs to the value only if the value goes on after it.
+    if (line.trim() === "") continue;
+    if (!/^\s/.test(line) && !(bare && /^-(\s|$)/.test(line))) break;
+    to = i + 1;
+  }
+  return { from, to };
+}
+
+function emit(key: string, value: unknown, was: string): string {
+  const doc = new YAML.Document({ [key]: value });
+  const old = YAML.parseDocument(was).contents;
+  const before = YAML.isMap(old) ? old.items[0]?.value : null;
+  const node = doc.get(key, true);
+  // A list written `[a, b]` stays written that way.
+  if (YAML.isSeq(node) && YAML.isSeq(before) && before.flow) node.flow = true;
+  const text = doc.toString(ONE_LINE).replace(/\n+$/, "");
+  const comment = YAML.isScalar(before) ? before.comment : null;
+  return comment && !text.includes("\n") && !comment.includes("\n") ? `${text} #${comment}` : text;
+}
+
+/**
+ * `yaml` with its fields made to be `next`, touching only the lines of the keys that differ.
+ *
+ * Writing the whole block out again loses whatever `parseFields` does not carry: comments,
+ * quoting, `isbn: 0123456789` — and, when the block has a mistake in it that YAML cannot read
+ * past, everything. A card is edited this way on every click of the Desk (WP-5.12), so the
+ * rule is the one Rust keeps (`front_matter.rs`): what was not edited is left as it was
+ * written.
+ */
+export function patchYaml(yaml: string, next: Field[]): string {
+  const before = new Map(parseFields(yaml).map((f) => [f.key, f.value]));
+  const lines = yaml.trim() ? yaml.replace(/\n+$/, "").split("\n") : [];
+  for (const key of before.keys()) {
+    if (next.some((f) => f.key === key)) continue;
+    const at = spanOf(lines, key);
+    if (at) lines.splice(at.from, at.to - at.from);
+  }
+  for (const { key, value } of next) {
+    if (before.has(key) && JSON.stringify(before.get(key)) === JSON.stringify(value)) continue;
+    const at = spanOf(lines, key);
+    if (!at) lines.push(...emit(key, value, "").split("\n"));
+    else {
+      const was = lines.slice(at.from, at.to).join("\n");
+      lines.splice(at.from, at.to - at.from, ...emit(key, value, was).split("\n"));
+    }
+  }
+  return lines.join("\n");
+}
+
 /** Parses what the user typed into a field editor back into a value of the field's kind. */
 export function coerce(kind: Field["kind"], raw: string): unknown {
   switch (kind) {
@@ -63,8 +137,11 @@ export function coerce(kind: Field["kind"], raw: string): unknown {
     case "text":
       // Emptied, it goes back to being an empty key rather than an empty string in quotes.
       if (raw.trim() === "") return null;
-      // A text field that now holds a plain number or boolean becomes that type.
-      if (/^-?\d+(\.\d+)?$/.test(raw.trim())) return Number(raw);
+      // A text field that now holds a plain number or boolean becomes that type — but only a
+      // number that reads back as it was typed: `007` and `1.50` are text, and stay whole.
+      if (/^-?\d+(\.\d+)?$/.test(raw.trim()) && String(Number(raw)) === raw.trim()) {
+        return Number(raw);
+      }
       if (raw === "true" || raw === "false") return raw === "true";
       return raw;
     default:

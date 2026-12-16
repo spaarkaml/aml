@@ -2,14 +2,17 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { useEditorStore } from "@/features/editor/store";
 import type { PmDoc } from "@/lib/markdown";
+import { type Field, patchYaml } from "./frontmatter";
 
 const applyYaml = vi.fn();
+const currentYaml = () => {
+  const first = useEditorStore.getState().doc?.content[0];
+  return first?.type === "frontMatter" ? String(first.attrs?.yaml ?? "") : "";
+};
 vi.mock("./edit", () => ({
   applyYaml: (yaml: string) => applyYaml(yaml),
-  currentYaml: () => {
-    const first = useEditorStore.getState().doc?.content[0];
-    return first?.type === "frontMatter" ? String(first.attrs?.yaml ?? "") : "";
-  },
+  applyFields: (next: Field[]) => applyYaml(patchYaml(currentYaml(), next)),
+  currentYaml: () => currentYaml(),
 }));
 
 const { PropertiesPanel } = await import("./PropertiesPanel");

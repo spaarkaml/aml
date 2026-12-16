@@ -1,7 +1,7 @@
 import { editorHolding } from "@/features/editor/editorRef";
 import { ALLOW_FRONT_MATTER_REMOVAL } from "@/features/editor/extensions/aml-nodes";
 import { useEditorStore } from "@/features/editor/store";
-import { coerce, parseFields, toYaml } from "./frontmatter";
+import { coerce, type Field, parseFields, patchYaml } from "./frontmatter";
 
 /** The open note's front matter, as written. Empty when it has none. */
 export function currentYaml(): string {
@@ -32,6 +32,11 @@ export function applyYaml(yaml: string): void {
     tr.insert(0, type.create({ yaml }));
   }
   editor.view.dispatch(tr);
+}
+
+/** Makes the open note's properties be `next`, leaving the lines of those unchanged alone. */
+export function applyFields(next: Field[]): void {
+  applyYaml(patchYaml(currentYaml(), next));
 }
 
 /** True when `path` is the note in the live editor, so its properties can be set through it. */
@@ -71,7 +76,7 @@ export function setProperties(patch: Record<string, string | string[] | undefine
     else fields[at] = next;
     changed = true;
   }
-  if (changed) applyYaml(toYaml(fields));
+  if (changed) applyFields(fields);
 }
 
 /** One key of the open note; see `setProperties`. */

@@ -3,16 +3,8 @@ import { Icon } from "@/app/icons";
 import { useEditorStore } from "@/features/editor/store";
 import { useTypesStore } from "@/features/types/store";
 import { TypeBadge } from "@/features/types/TypeBadge";
-import { applyYaml, currentYaml } from "./edit";
-import {
-  coerce,
-  display,
-  type Field,
-  parseFields,
-  removeField,
-  setField,
-  toYaml,
-} from "./frontmatter";
+import { applyFields, applyYaml, currentYaml } from "./edit";
+import { coerce, display, type Field, parseFields, removeField, setField } from "./frontmatter";
 import styles from "./PropertiesPanel.module.css";
 
 /**
@@ -150,7 +142,7 @@ export function PropertiesPanel({
 
   const yaml = currentYaml();
   const fields = parseFields(yaml);
-  const update = (next: Field[]) => applyYaml(toYaml(next));
+  const update = applyFields;
   // `type` is a field like any other and the YAML view shows it, but the picker above is a
   // better editor for it than a text box, so it is not listed twice. The same goes for a
   // key another section owns.

@@ -165,7 +165,7 @@ describe("a card edited while its Note is the one in the editor", () => {
     await load(ARRIVAL, TEXT, 7);
     await useProjectStore.getState().noteThreads(ARRIVAL, ["Main plot", "The debt"]);
     expect(ipc.projectNoteThreads).not.toHaveBeenCalled();
-    expect(written(ARRIVAL)).toMatch(/threads:\n\s+- Main plot\n\s+- The debt/);
+    expect(written(ARRIVAL)).toContain("\nthreads: [Main plot, The debt]\n");
     const row = useProjectStore.getState().project?.binder.find((i) => i.path === ARRIVAL);
     expect(row?.threads).toEqual(["Main plot", "The debt"]);
 

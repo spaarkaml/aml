@@ -70,19 +70,11 @@ pub fn set_keys(text: &str, pairs: &[(&str, &str)]) -> String {
     let mut lines: Vec<String> = front.lines().map(str::to_string).collect();
     for (key, value) in pairs {
         let value = value.trim();
-        let at = lines.iter().position(|l| is_key_line(l, key));
-        match (at, value.is_empty()) {
-            (Some(i), true) => {
-                lines.remove(i);
-                // A removed key takes its indented continuation lines with it.
-                while lines
-                    .get(i)
-                    .is_some_and(|l| l.starts_with(char::is_whitespace))
-                {
-                    lines.remove(i);
-                }
-            }
-            (Some(i), false) => lines[i] = emit(key, value),
+        match (span(&lines, key), value.is_empty()) {
+            // The whole of the old value goes, however many lines it ran to: what was left of
+            // a folded synopsis would be read as the end of the new one.
+            (Some(at), true) => drop(lines.drain(at)),
+            (Some(at), false) => drop(lines.splice(at, [emit(key, value)])),
             (None, true) => {}
             (None, false) => lines.push(emit(key, value)),
         }
@@ -114,13 +106,18 @@ fn span(lines: &[String], key: &str) -> Option<std::ops::Range<usize>> {
     let bare = lines[at]
         .split_once(':')
         .is_some_and(|(_, v)| v.trim().is_empty());
-    let more = lines[at + 1..]
-        .iter()
-        .take_while(|l| {
-            l.starts_with(char::is_whitespace) || (bare && (l.starts_with("- ") || *l == "-"))
-        })
-        .count();
-    Some(at..at + 1 + more)
+    let mut end = at + 1;
+    for (i, l) in lines.iter().enumerate().skip(at + 1) {
+        // A blank line belongs to the value only if the value goes on after it.
+        if l.trim().is_empty() {
+            continue;
+        }
+        if !(l.starts_with(char::is_whitespace) || (bare && (l.starts_with("- ") || l == "-"))) {
+            break;
+        }
+        end = i + 1;
+    }
+    Some(at..end)
 }
 
 /// One item of a list, quoted only when YAML would otherwise misread it.
@@ -304,6 +301,19 @@ mod tests {
         assert_eq!(
             set_keys("Body\n", &[("label", "Scene")]),
             "---\nlabel: Scene\n---\nBody\n"
+        );
+    }
+
+    #[test]
+    fn replaces_the_whole_of_a_value_that_runs_over_several_lines() {
+        let text = "---\nsynopsis: >-\n  one\n\n  two\n# mine\nstatus: drafting\n---\nBody\n";
+        assert_eq!(
+            set_keys(text, &[("synopsis", "short")]),
+            "---\nsynopsis: short\n# mine\nstatus: drafting\n---\nBody\n"
+        );
+        assert_eq!(
+            set_keys(text, &[("synopsis", "")]),
+            "---\n# mine\nstatus: drafting\n---\nBody\n"
         );
     }
 

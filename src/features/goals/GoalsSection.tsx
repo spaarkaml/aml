@@ -1,7 +1,7 @@
 import { todayIso } from "@/features/daily/dates";
 import { useEditorStore } from "@/features/editor/store";
-import { applyYaml, currentYaml } from "@/features/properties/edit";
-import { parseFields, removeField, setField, toYaml } from "@/features/properties/frontmatter";
+import { applyFields, currentYaml } from "@/features/properties/edit";
+import { parseFields, removeField, setField } from "@/features/properties/frontmatter";
 import { useSettingsStore } from "@/features/settings/store";
 import styles from "./GoalsSection.module.css";
 import {
@@ -49,19 +49,15 @@ export function GoalsSection({ project }: { project?: Book | null } = {}) {
     const value = Math.round(Number(raw.trim()));
     // Leaving the field as it was found is not an edit.
     if (raw.trim() === String(goal?.target ?? "")) return;
-    applyYaml(
-      toYaml(
-        raw.trim() && Number.isFinite(value) && value > 0
-          ? setField(fields, TARGET_KEY, value)
-          : removeField(fields, TARGET_KEY),
-      ),
+    applyFields(
+      raw.trim() && Number.isFinite(value) && value > 0
+        ? setField(fields, TARGET_KEY, value)
+        : removeField(fields, TARGET_KEY),
     );
   };
 
   const setDeadline = (raw: string) => {
-    applyYaml(
-      toYaml(raw ? setField(fields, DEADLINE_KEY, raw) : removeField(fields, DEADLINE_KEY)),
-    );
+    applyFields(raw ? setField(fields, DEADLINE_KEY, raw) : removeField(fields, DEADLINE_KEY));
   };
 
   return (
