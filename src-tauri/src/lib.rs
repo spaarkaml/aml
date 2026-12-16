@@ -184,7 +184,21 @@ pub fn run() {
 /// The Edit menu stays: on macOS, clipboard shortcuts in the webview route through it.
 #[cfg(target_os = "macos")]
 fn install_mac_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
-    use tauri::menu::{MenuBuilder, SubmenuBuilder};
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+    use tauri::Manager;
+    // Not the system's own Quit, which ends the process without asking the window: closing the
+    // window lets `app/quit.ts` write out what was typed in the last second first.
+    let quit = MenuItemBuilder::with_id("quit", "Quit AML")
+        .accelerator("Cmd+Q")
+        .build(app)?;
+    app.on_menu_event(|app, event| {
+        if event.id().as_ref() == "quit" {
+            match app.get_webview_window("main") {
+                Some(window) if window.close().is_ok() => {}
+                _ => app.exit(0),
+            }
+        }
+    });
     let app_menu = SubmenuBuilder::new(app, "AML")
         .about(None)
         .separator()
@@ -194,7 +208,7 @@ fn install_mac_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
         .hide_others()
         .show_all()
         .separator()
-        .quit()
+        .item(&quit)
         .build()?;
     let edit = SubmenuBuilder::new(app, "Edit")
         .undo()

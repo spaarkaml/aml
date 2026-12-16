@@ -1619,6 +1619,8 @@ export function installDevMocks(): void {
         return { path, text: n.text, mtime: n.mtime, size: n.text.length };
       }
       case "note_write": {
+        // As Rust does: with the Folio closed there is nowhere for it to go.
+        if (!state.folio) throw { kind: "noFolioOpen" };
         const path = String(a.path);
         const before = notes.get(path)?.text ?? "";
         if (!sittings.has(path)) {

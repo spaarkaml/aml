@@ -104,8 +104,18 @@ export const renameFollowers: RenameFollower[] = [];
  * happens). They register themselves, as rename followers do.
  */
 export const beforeLeavingFolio: Array<() => Promise<unknown>> = [];
-async function leaveFolio(): Promise<void> {
-  await Promise.all(beforeLeavingFolio.map((leave) => leave()));
+
+/**
+ * Writes out everything still waiting for its pause: the open note and whatever registered
+ * above. Called before the Folio is closed or changed, before an update restarts the app, and
+ * before the window closes (`app/quit.ts`) — a save is at most a second behind the typing,
+ * and that second is the last sentence somebody wrote.
+ */
+export async function leaveFolio(): Promise<void> {
+  await Promise.allSettled([
+    useEditorStore.getState().flush(),
+    ...beforeLeavingFolio.map((leave) => leave()),
+  ]);
 }
 
 export const useFolioStore = create<FolioState>((set, get) => ({

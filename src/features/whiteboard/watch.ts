@@ -129,9 +129,7 @@ export function watchWhiteboards(): () => void {
   });
 
   renameFollowers.push(followRename);
-  const leave = async () => {
-    await useWhiteboardStore.getState().close();
-  };
+  const leave = () => useWhiteboardStore.getState().leave();
   beforeLeavingFolio.push(leave);
 
   // The watcher reports every change under the Folio, a Whiteboard's `.svg` among them.

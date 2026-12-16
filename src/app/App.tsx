@@ -23,6 +23,7 @@ import { WhiteboardScreen } from "@/features/whiteboard/WhiteboardScreen";
 import { watchWhiteboards } from "@/features/whiteboard/watch";
 import { type AppInfo, commands } from "@/ipc";
 import { registerShellCommands } from "./commands";
+import { watchQuit } from "./quit";
 import { ContextPanel } from "./shell/ContextPanel";
 import { LeftPanel } from "./shell/LeftPanel";
 import { Shell } from "./shell/Shell";
@@ -42,6 +43,8 @@ export function App() {
   useTabsSync();
   // Screens are places: Back returns to the one a note was opened from, Escape closes one.
   useEffect(() => watchScreens(), []);
+  // What was typed in the last second is on disk before the window goes.
+  useEffect(() => watchQuit(), []);
   // A Whiteboard's palette commands, the Notes its cards stand for, and renames (WP-7.7).
   useEffect(() => watchWhiteboards(), []);
 

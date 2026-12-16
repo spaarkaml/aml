@@ -119,6 +119,12 @@ export interface WhiteboardState extends Editing<BoardKind> {
    * write now would land in whichever Folio is open next.
    */
   forget: () => void;
+  /**
+   * Leaves for good: the Folio or the app is closing, so nobody can be asked anything. Saves
+   * as `close` does; work that cannot go over a file that changed underneath it is written
+   * beside that file as a new Whiteboard, so neither is lost.
+   */
+  leave: () => Promise<void>;
   /** Moves the file to the OS Trash and leaves. */
   trash: () => Promise<void>;
   /** The watcher saw the Folio change: look at the file again. */
@@ -476,7 +482,9 @@ export const useWhiteboardStore = create<WhiteboardState>()((set, get) => {
       }
       // A label still open is finished first: what was typed is part of what is saved.
       if (get().editing) get().setEditing(null);
-      const saved = await write();
+      let saved = await write();
+      // Something done while that write was out is written too, before the drawing is let go.
+      if (saved && get().path === path && get().doc !== get().clean) saved = await write();
       if (get().path !== path) return true;
       if (!saved) {
         // A choice is waiting to be made, and leaving is not one of the answers.
@@ -532,6 +540,17 @@ export const useWhiteboardStore = create<WhiteboardState>()((set, get) => {
       cancelSave();
       refused = null;
       set(closed());
+    },
+
+    leave: async () => {
+      if (await get().close()) return;
+      const { path, project, name, doc, clean, stale } = get();
+      if (!path || !project || !stale || doc === clean) return;
+      const r = await commands.whiteboardNew(project, name);
+      if (r.status === "ok") {
+        await serial(() => commands.whiteboardWrite(r.data.path, whiteboardToSvg(doc), null));
+      }
+      if (get().path === path) get().forget();
     },
 
     trash: async () => {

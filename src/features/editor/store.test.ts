@@ -55,6 +55,32 @@ describe("editor store", () => {
     expect(ipc.noteWrite.mock.calls[0]?.[1]).toBe("v4\n");
   });
 
+  it("flushes without waiting for the pause, and waits for a write already on its way", async () => {
+    ipc.noteRead.mockResolvedValue({
+      status: "ok",
+      data: { path: "a.md", text: "", mtime: 1, size: 0 },
+    });
+    await useEditorStore.getState().open("a.md");
+    let land: (v: unknown) => void = () => undefined;
+    ipc.noteWrite.mockImplementationOnce(() => new Promise((r) => (land = r)));
+    ipc.noteWrite.mockResolvedValueOnce({
+      status: "ok",
+      data: { path: "a.md", mtime: 3, size: 1 },
+    });
+    useEditorStore.getState().changed(markdownToDoc("one\n"));
+    void useEditorStore.getState().saveNow();
+    useEditorStore.getState().changed(markdownToDoc("one two\n"));
+    const flushed = useEditorStore.getState().flush();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(ipc.noteWrite).toHaveBeenCalledTimes(1);
+    land({ status: "ok", data: { path: "a.md", mtime: 2, size: 1 } });
+    await vi.advanceTimersByTimeAsync(50);
+    await flushed;
+    // The second write names the mtime the first one left, so it is not refused.
+    expect(ipc.noteWrite).toHaveBeenLastCalledWith("a.md", "one two\n", 2);
+    expect(useEditorStore.getState().dirty).toBe(false);
+  });
+
   it("records a conflict when the disk moved and stops autosaving until resolved", async () => {
     ipc.noteRead.mockResolvedValue({
       status: "ok",

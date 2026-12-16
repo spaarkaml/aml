@@ -27,6 +27,8 @@ interface EditorState {
   reloadFromDisk: () => Promise<void>;
   overwriteDisk: () => Promise<boolean>;
   /** The open note as markdown right now, including edits not yet saved. */
+  /** Saves whatever is unsaved, waiting first for a write already on its way out. */
+  flush: () => Promise<void>;
   currentMarkdown: () => string;
   noteChangedOnDisk: (path: string) => void;
   /** The open note (or a folder above it) was renamed by us; keep following the file. */
@@ -120,6 +122,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     if (!path || !latest) return false;
     set({ conflict: null, mtime: null, dirty: true });
     return get().saveNow();
+  },
+
+  flush: async () => {
+    // A second write sent while the first is out would name the mtime the first is about to
+    // replace, and be refused as a conflict with ourselves.
+    while (get().saving) await new Promise((r) => setTimeout(r, 20));
+    if (get().dirty && !get().conflict) await get().saveNow();
   },
 
   currentMarkdown: () => {

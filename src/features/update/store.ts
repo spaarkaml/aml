@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { leaveFolio } from "@/features/folio/store";
 import { commands, events, type UpdateInfo } from "@/ipc";
 import { CHECK_EVERY_MS, describeUpdateError, shouldOffer } from "./update";
 
@@ -69,6 +70,8 @@ export const useUpdateStore = create<UpdateState>()(
       install: async () => {
         if (!get().info) return;
         set({ stage: "downloading", downloaded: 0, total: null, error: null, open: true });
+        // The restart does not come back to ask: whatever is unsaved is written first.
+        await leaveFolio();
         const r = await commands.updateInstall();
         // A good run never returns: the app restarts into the new version.
         if (r.status === "error") {

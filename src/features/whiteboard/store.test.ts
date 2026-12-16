@@ -425,6 +425,29 @@ describe("a file that changes underneath", () => {
   });
 });
 
+describe("leaving for good, when nobody can be asked", () => {
+  it("saves and lets go", async () => {
+    s().addIdea("last word", { x: 0, y: 0 });
+    await s().leave();
+    expect(s().path).toBeNull();
+    expect(disk.get(PATH)?.text).toContain("last word");
+  });
+
+  it("writes work that cannot go over a changed file beside it, and leaves that file alone", async () => {
+    s().addIdea("first", { x: 0, y: 0 });
+    await s().save();
+    elsewhere(PATH, "theirs");
+    s().addIdea("mine", { x: 0, y: 200 });
+    ipc.whiteboardNew.mockResolvedValue(
+      ok({ name: "Ideas 2", path: "Book/whiteboards/Ideas 2.svg", mtime: 0 }),
+    );
+    await s().leave();
+    expect(disk.get(PATH)?.text).toBe("theirs");
+    expect(disk.get("Book/whiteboards/Ideas 2.svg")?.text).toContain("mine");
+    expect(s().path).toBeNull();
+  });
+});
+
 describe("opening a file", () => {
   it("never opens, and so never overwrites, a file it cannot read", async () => {
     await s().close();
