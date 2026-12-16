@@ -39,6 +39,11 @@
   color: var(--aml-text);
 }
 
+/* The row round it is the focus: it lifts. A second ring inside it would be two. */
+.field:focus-visible {
+  outline: none;
+}
+
 .field::placeholder {
   color: var(--aml-text-3);
 }
