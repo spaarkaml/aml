@@ -1,0 +1,26 @@
+/* The one editor's host (WP-5.12): a single element that is moved into whichever slot is on
+   screen. It is as plain as a wrapper can be, so the editor looks the same in either. */
+.host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* On the Page the host stands where the editor's page used to: it takes the centre, and the
+   page inside it scrolls. */
+.host[data-place="page"] {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.page {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.compact {
+  min-width: 0;
+}

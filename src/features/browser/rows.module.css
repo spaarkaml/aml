@@ -1,0 +1,105 @@
+/* Rows of the Browser's lists that are not the Binder (WP-5.12): the story bible, the
+   Whiteboards and the Views. The same size and tint as a Binder row, so a list is a list. */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--aml-space-1);
+}
+
+.group {
+  margin: var(--aml-space-1) 0 0;
+  padding: 0 var(--aml-space-15);
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+}
+
+.row {
+  width: 100%;
+  height: var(--aml-row-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-15);
+  font: inherit;
+  font-size: var(--aml-size-md);
+  text-align: left;
+  padding: 0 var(--aml-space-1) 0 var(--aml-space-2);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: transparent;
+  color: var(--aml-text);
+  cursor: default;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.row:hover {
+  background: var(--aml-highlight);
+}
+
+/* Selected on the Desk: the tint every list of the Desk uses for it. */
+.row[data-selected] {
+  background: color-mix(in srgb, var(--aml-primary) 16%, transparent);
+}
+
+.kind {
+  flex: none;
+  color: var(--aml-text-3);
+}
+
+.name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.figure {
+  flex: none;
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--aml-space-1) var(--aml-space-2) var(--aml-space-2);
+  font-size: var(--aml-size-sm);
+  line-height: 1.45;
+  color: var(--aml-text-3);
+}
+
+.add {
+  align-self: flex-start;
+  margin: 0 var(--aml-space-2) var(--aml-space-1);
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-highlight);
+  color: var(--aml-text-2);
+  cursor: default;
+}
+
+.add:hover {
+  color: var(--aml-text);
+}
+
+.find {
+  flex: none;
+  width: 100%;
+  height: var(--aml-row-sm);
+  box-sizing: border-box;
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 1px solid var(--aml-muted);
+  border-radius: var(--aml-radius);
+  background: var(--aml-surface);
+  color: var(--aml-text);
+}
+
+.find:focus {
+  outline: 2px solid var(--aml-primary);
+  outline-offset: -1px;
+}

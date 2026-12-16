@@ -5,7 +5,7 @@ import { DeskScreen } from "@/features/desk/DeskScreen";
 import { useDeskShown } from "@/features/desk/shown";
 import { watchDesk } from "@/features/desk/sync";
 import { DiagramScreen } from "@/features/diagram/DiagramScreen";
-import { NoteEditor } from "@/features/editor/NoteEditor";
+import { EditorHost, EditorSlot } from "@/features/editor/EditorSlot";
 import { useEditorStore } from "@/features/editor/store";
 import { useFolioStore } from "@/features/folio/store";
 import { useFolioEvents } from "@/features/folio/useFolioEvents";
@@ -31,7 +31,20 @@ import { Shell } from "./shell/Shell";
 
 registerShellCommands();
 
+/**
+ * The editor is rendered once, here, outside the Shell (which draws a different tree in Zen),
+ * and moved into whichever slot is on screen — see `EditorSlot`.
+ */
 export function App() {
+  return (
+    <>
+      <AppShell />
+      <EditorHost />
+    </>
+  );
+}
+
+function AppShell() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const folio = useFolioStore((s) => s.folio);
   const booted = useFolioStore((s) => s.booted);
@@ -69,13 +82,12 @@ export function App() {
         ) : viewOpen ? (
           <ViewScreen />
         ) : (
-          // The Desk has the centre while it is the Layout. The editor stays mounted behind
-          // it, dormant: the selected Note is loaded there so its card can be edited through
-          // the one editor, and it is the same instance that comes forward on the Page. The
-          // two keep their places in this list so that going between them rebuilds neither.
+          // The Desk has the centre while it is the Layout. The editor is the same instance on
+          // either side: in the Desk's Context panel when a Note is selected there, and in
+          // this slot on the Page.
           <>
             {desk ? <DeskScreen /> : null}
-            {notePath ? <NoteEditor dormant={desk} /> : desk ? null : <Overview />}
+            {desk ? null : notePath ? <EditorSlot place="page" /> : <Overview />}
           </>
         )
       ) : (

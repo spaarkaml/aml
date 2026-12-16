@@ -46,6 +46,16 @@ function same(a: OutlineItem[], b: OutlineItem[]): boolean {
   );
 }
 
+/**
+ * What each live editor view last said, newest last. Two views can be alive at once and the
+ * newer one can be the one that goes (StrictMode makes an editor twice in development and
+ * throws one away a moment later; a note change builds the next view before the last is
+ * destroyed), and the one that stays has already said what it holds and will not say it
+ * again until its note changes. So letting go of a view falls back to the one before it,
+ * rather than to nothing.
+ */
+const said = new Map<object, { items: OutlineItem[]; active: number }>();
+
 export const useOutlineStore = create<OutlineState>((set, get) => ({
   items: [],
   active: -1,
@@ -56,13 +66,19 @@ export const useOutlineStore = create<OutlineState>((set, get) => ({
     const headings = outlineOf(doc);
     const items = headings.map(({ index, level, depth, text }) => ({ index, level, depth, text }));
     const active = activeIndex(headings, caret);
+    // Newest last: the view that has just spoken is the one the outline describes.
+    said.delete(owner);
+    said.set(owner, { items, active });
     const prev = get();
     if (active !== prev.active) set({ active });
     if (!same(items, prev.items)) set({ items });
   },
 
   release: (owner) => {
-    if (get().owner === owner) set({ owner: null, items: [], active: -1 });
+    said.delete(owner);
+    if (get().owner !== owner) return;
+    const [next, what] = [...said].at(-1) ?? [null, null];
+    set({ owner: next, items: what?.items ?? [], active: what?.active ?? -1 });
   },
 
   jump: (index) => {

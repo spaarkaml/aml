@@ -42,7 +42,8 @@ export function matchShortcut(shortcut: string, e: KeyboardEvent, mac: boolean =
   if (e.metaKey !== wantMeta) return false;
   if (e.shiftKey !== mods.has("shift")) return false;
   if (e.altKey !== mods.has("alt")) return false;
-  return e.key.toLowerCase() === key;
+  // The Space bar's key is a space, which cannot be written in a shortcut.
+  return (e.key === " " ? "space" : e.key.toLowerCase()) === key;
 }
 
 export function formatShortcut(shortcut: string, mac: boolean = isMac): string {
@@ -50,6 +51,7 @@ export function formatShortcut(shortcut: string, mac: boolean = isMac): string {
   const label = (k: string) => {
     if (k === "escape") return "Esc";
     if (k === "enter") return "↩";
+    if (k === "space") return "Space";
     if (k === "arrowup") return "↑";
     if (k === "arrowdown") return "↓";
     if (k === "arrowleft") return "←";

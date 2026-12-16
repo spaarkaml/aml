@@ -1,9 +1,11 @@
 import { BoundingsPanel } from "@/features/boundings/BoundingsPanel";
+import { DeskBrowser } from "@/features/browser/DeskBrowser";
+import { PageBrowser } from "@/features/browser/PageBrowser";
 import { DailyPanel } from "@/features/daily/DailyPanel";
+import { useDeskShown } from "@/features/desk/shown";
 import { FolioTree } from "@/features/folio/FolioTree";
 import { useFolioStore } from "@/features/folio/store";
 import { type LeftView, useLayoutStore } from "@/features/layout/store";
-import { BinderPanel } from "@/features/project/BinderPanel";
 import { useProjectStore } from "@/features/project/store";
 import { SearchPanel } from "@/features/search/SearchPanel";
 import { TagsPanel } from "@/features/tags/TagsPanel";
@@ -52,6 +54,7 @@ export function LeftPanel() {
   const view = useLayoutStore((s) => s.leftView);
   const setView = useLayoutStore((s) => s.setLeftView);
   const project = useProjectStore((s) => s.project);
+  const desk = useDeskShown();
   if (!folio) return <p className={styles.placeholder}>Open a Folio to browse it.</p>;
   return (
     <div className={styles.left}>
@@ -79,7 +82,9 @@ export function LeftPanel() {
       </div>
       {view === "folio" && project ? (
         <div className={styles.leftScroll}>
-          <BinderPanel />
+          {/* The Desk's Browser is the Project's sections; the Page's is the Binder, and
+              then the whole Folio beneath it (WP-5.12). */}
+          {desk ? <DeskBrowser /> : <PageBrowser />}
         </div>
       ) : (
         PANELS[view]

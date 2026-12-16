@@ -18,6 +18,12 @@ interface DeskState {
   lens: string;
   /** References, oldest first: the last is the one the arrow keys move from. */
   selection: Ref[];
+  /**
+   * Peek: the Context panel widened over the centre onto the selected Note's text. Never kept —
+   * it is a moment's look, and it ends when the selection is no longer one Note (`sync.ts`).
+   */
+  peek: boolean;
+  setPeek: (on: boolean) => void;
   setLens: (lens: string) => void;
   /** A click: this and nothing else. */
   select: (ref: Ref) => void;
@@ -37,6 +43,8 @@ export const useDeskStore = create<DeskState>()(
     (set, get) => ({
       lens: "",
       selection: [],
+      peek: false,
+      setPeek: (on) => set({ peek: on }),
       setLens: (lens) => set({ lens }),
       select: (ref) => get().selectOnly([ref]),
       toggle: (ref) => set((s) => ({ selection: toggled(s.selection, ref) })),

@@ -8,22 +8,29 @@ import { SpellMenu } from "@/features/spell/SpellMenu";
 import { useWritingStore } from "@/features/writing/store";
 import type { PmNode } from "@/lib/markdown";
 import { EditorMenu } from "./EditorMenu";
-import { setActiveEditor, setEditorDormant, stampEditor, takeCaretPlace } from "./editorRef";
+import { setActiveEditor, stampEditor, takeCaretPlace } from "./editorRef";
 import { amlExtensions } from "./extensions";
 import styles from "./NoteEditor.module.css";
 import { handleDrop, handlePaste } from "./paste";
+import type { EditorPlace } from "./place";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { SlashMenu } from "./SlashMenu";
 import { useEditorStore } from "./store";
 import { TableMenu } from "./TableMenu";
 
 /**
- * The one editor. `dormant` keeps it mounted but out of sight and out of the way: on the Desk
- * (WP-5.12) the selected Note is loaded here so that its card and the Context panel can edit
- * it through the editor — one writer, one undo history — while a lens has the centre. The
- * same instance comes forward, undo history and all, when the Note is opened on the Page.
+ * The one editor, wherever it is (`EditorSlot.tsx` moves it between places without making it
+ * again). On the Desk (WP-5.12) the selected Note is loaded here so that its card and the
+ * Context panel can edit it through the editor — one writer, one undo history — and it is
+ * shown compact in that panel; the same instance, undo history and caret and all, comes to
+ * the centre when the Note is opened on the Page.
+ *
+ * `place` is null while there is nowhere to show it (the Desk with its Context panel put
+ * away): mounted and loaded, out of sight and out of the keyboard's way.
  */
-export function NoteEditor({ dormant = false }: { dormant?: boolean }) {
+export function NoteEditor({ place }: { place: EditorPlace | null }) {
+  const dormant = place === null;
+  const compact = place === "compact";
   const path = useEditorStore((s) => s.path);
   const doc = useEditorStore((s) => s.doc);
   const docVersion = useEditorStore((s) => s.docVersion);
@@ -32,7 +39,8 @@ export function NoteEditor({ dormant = false }: { dormant?: boolean }) {
   const reload = useEditorStore((s) => s.reloadFromDisk);
   const overwrite = useEditorStore((s) => s.overwriteDisk);
   const error = useEditorStore((s) => s.error);
-  const typewriter = useWritingStore((s) => s.typewriter);
+  // Focus, Typewriter and Zen are the Page's: a narrow panel has no page to keep still.
+  const typewriter = useWritingStore((s) => s.typewriter) && place === "page";
   const setAside = useConflictsStore((s) => s.list.find((c) => c.original === path) ?? null);
 
   // Stable options: Tiptap re-applies changed options on every render, so fresh objects here
@@ -81,11 +89,6 @@ export function NoteEditor({ dormant = false }: { dormant?: boolean }) {
     return () => setActiveEditor(null);
   }, [editor]);
 
-  useEffect(() => {
-    setEditorDormant(dormant);
-    return () => setEditorDormant(false);
-  }, [dormant]);
-
   // Out of sight is out of the keyboard's way too: a focused editor that is hidden would go
   // on taking the Desk's arrow keys, ⌘↩ and Escape for text editing.
   useEffect(() => {
@@ -94,30 +97,36 @@ export function NoteEditor({ dormant = false }: { dormant?: boolean }) {
     }
   }, [dormant, editor]);
 
-  // Focus once per editor instance, after EditorContent has mounted the view (child effects
-  // run first). Focusing earlier — in `onCreate` or a layout effect, before the view is in
-  // the document — left ProseMirror ignoring later mouse selections.
-  // A dormant editor never takes the focus: it is whatever is selected on the Desk that has
-  // it. It is focused when it comes forward instead, which is why `dormant` is a dependency.
+  // The Page takes the focus when the editor is put in it, and the compact editor never does:
+  // on the Desk it is what is selected that has the keyboard. The caret goes where the editor
+  // already has it — the top for a Note just opened, wherever it was left for one carried over
+  // from the Desk's panel — or the end, for a Daily note, which is opened to add to.
+  // Focusing before the view is in the document leaves ProseMirror ignoring later mouse
+  // selections, so this waits for a place on screen (the slot has put the editor there by
+  // now) and runs after `EditorContent` has mounted the view. No timer-based autofocus.
   useEffect(() => {
-    if (dormant) return;
+    // Only once there is an editor to tell: asking where the caret goes uses the request up.
+    if (!editor || place !== "page") return;
     // Do not steal focus from a text field the user is already typing in (e.g. the
     // Browser's inline rename that opens together with a new note).
     const el = document.activeElement;
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
-    // Only once there is an editor to tell: asking where the caret goes uses the request up.
-    if (!editor) return;
-    const place = takeCaretPlace();
-    editor.commands.focus(place, { scrollIntoView: place === "end" });
-  }, [editor, dormant]);
+    const wanted = takeCaretPlace();
+    if (wanted === "end") editor.commands.focus("end", { scrollIntoView: true });
+    else editor.commands.focus(null, { scrollIntoView: false });
+  }, [editor, place]);
 
   if (!path) return null;
 
   return (
     <div
-      className={typewriter ? `${styles.page} ${styles.typewriter}` : styles.page}
-      // The Typewriter scroller finds its container by this marker.
-      data-scroll="editor"
+      className={[styles.page, typewriter ? styles.typewriter : "", compact ? styles.compact : ""]
+        .filter(Boolean)
+        .join(" ")}
+      // The Typewriter scroller finds its container by this marker. Only the Page scrolls the
+      // editor itself; the compact one grows, and the panel round it scrolls.
+      data-scroll={compact ? undefined : "editor"}
+      data-place={place ?? undefined}
       data-testid="note-editor"
       hidden={dormant}
     >
