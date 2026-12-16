@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { type BoardStage, DiagramStage, isField } from "@/features/diagram/DiagramStage";
 import type { View } from "@/features/diagram/editing";
-import { GRID, type MarkTone } from "@/features/diagram/model";
+import { GRID, type MarkTone, NOTE_CARD } from "@/features/diagram/model";
 import { only, type Selection } from "@/features/diagram/selection";
 import { useFolioStore } from "@/features/folio/store";
 import { cameraKey, useCamerasStore } from "./cameras";
@@ -12,6 +12,9 @@ import { SelectionBar } from "./SelectionBar";
 import { below } from "./spots";
 import { lookAt, useWhiteboardStore } from "./store";
 import styles from "./Whiteboard.module.css";
+
+/** What a Binder row carries when it is dragged (`BinderPanel`): its path in the Project. */
+const BINDER_DRAG = "application/x-aml-binder";
 
 const ARROWS: Record<string, { direction: Direction; dx: number; dy: number }> = {
   ArrowLeft: { direction: "left", dx: -1, dy: 0 },
@@ -41,6 +44,8 @@ export function WhiteboardStage() {
   const facts = useWhiteboardStore((s) => s.facts);
   const root = useFolioStore((s) => s.folio?.root);
   const panel = useRef<HTMLDivElement>(null);
+  /** The view as the stage last said it, for turning a pointer's place into the drawing's. */
+  const seen = useRef<View | null>(null);
   const missing = useMemo(() => missingOf(doc, facts), [doc, facts]);
 
   // Where the view is, remembered for this Whiteboard on this device once it has held still.
@@ -64,6 +69,7 @@ export function WhiteboardStage() {
           y: (box.height / 2 - view.y) / view.scale,
         });
       }
+      seen.current = view;
       if (!key) return;
       if (pending.current) clearTimeout(pending.current.timer);
       pending.current = { key, view, timer: setTimeout(settle, CAMERA_MS) };
@@ -76,9 +82,32 @@ export function WhiteboardStage() {
 
   const board = useMemo<BoardStage>(() => ({ missing, onView }), [missing, onView]);
 
-  // A Whiteboard that has just opened has the keys: the first thing typed is an idea.
+  /** A Binder row dragged onto the canvas becomes that Note's card where it is let go. */
+  const accepts = (e: React.DragEvent) => e.dataTransfer.types.includes(BINDER_DRAG);
+  const onDrop = (e: React.DragEvent) => {
+    if (!accepts(e)) return;
+    e.preventDefault();
+    const s = useWhiteboardStore.getState();
+    const rel = e.dataTransfer.getData(BINDER_DRAG);
+    const box = panel.current?.getBoundingClientRect();
+    // A part is a folder, and has no card: only a document or a story-bible Note does.
+    if (!s.project || !box || !rel.endsWith(".md")) return;
+    const view = seen.current;
+    const at = view
+      ? {
+          x: (e.clientX - box.left - view.x) / view.scale - NOTE_CARD.w / 2,
+          y: (e.clientY - box.top - view.y) / view.scale - NOTE_CARD.h / 2,
+        }
+      : undefined;
+    s.placeNote(`${s.project}/${rel}`, at);
+  };
+
+  // A Whiteboard that has just opened has the keys: the first thing typed is an idea. Unless the
+  // Desk's capture field has them — the first Return there is what made this Whiteboard, and
+  // the next line is being typed into the field.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each Whiteboard opened
   useEffect(() => {
+    if (document.activeElement?.closest("[data-desk-capture]")) return;
     panel.current?.focus();
   }, [path]);
   useEffect(() => {
@@ -190,13 +219,17 @@ export function WhiteboardStage() {
       return;
     }
     if (e.key.length === 1 && e.key !== " " && !e.nativeEvent.isComposing) {
-      took();
       // A key that arrives before the new idea's field has the caret still belongs to it.
       const open = s.editing ? s.doc.nodes.find((n) => n.id === s.editing) : undefined;
       if (open) {
+        took();
         s.patchNode(open.id, { text: open.text + e.key }, `text:node:${open.id}`);
         return;
       }
+      // With nothing selected, typing is capturing (WP-5.12 A): the Desk's field has it, so
+      // it is left to go on. With something selected it starts an idea under that card.
+      if (s.selection.length === 0) return;
+      took();
       s.startIdea(card ? below(s.doc, card) : undefined, undefined, e.key);
     }
   };
@@ -208,10 +241,16 @@ export function WhiteboardStage() {
       className={styles.stage}
       data-diagram-panel
       data-testid="whiteboard-panel"
+      // Space here is the pan, not the Desk's Peek.
+      data-own-space=""
       role="application"
       aria-label="Whiteboard"
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      onDragOver={(e) => {
+        if (accepts(e)) e.preventDefault();
+      }}
+      onDrop={onDrop}
     >
       <DiagramStage store={useWhiteboardStore} board={board} />
       <SelectionBar />

@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect } from "react";
 import { Icon } from "@/app/icons";
 import { useProjectStore } from "@/features/project/store";
+import { CaptureField } from "./CaptureField";
 import styles from "./desk.module.css";
 import { lensFor } from "./lenses";
 import { revealSelection } from "./pick";
@@ -8,7 +9,7 @@ import { useDeskStore } from "./store";
 
 /** A click on these is about the control, and never means "nothing". */
 const NOT_EMPTY =
-  '[data-ref], button, input, textarea, select, a, label, summary, [role="menu"], [role="dialog"]';
+  '[data-ref], [data-diagram-panel], [data-desk-capture], button, input, textarea, select, a, label, summary, [role="menu"], [role="dialog"]';
 
 /**
  * The Desk's centre (WP-5.12): one Project, laid out through a lens.
@@ -50,9 +51,13 @@ export function DeskScreen() {
     // biome-ignore lint/a11y/noStaticElementInteractions: a click on the empty centre lets go of the selection; Escape is the keyboard's way
     // biome-ignore lint/a11y/useKeyWithClickEvents: as above
     <div className={styles.desk} onClick={onEmpty} data-testid="desk">
-      <div className={styles.lens} data-desk-lens={lens.id} data-testid="project-screen">
-        <lens.Body />
+      {/* The Whiteboard's canvas goes to the edges: it is the one lens that is not a page. */}
+      <div className={styles.scroller} data-bleed={lens.id === "whiteboard" ? "" : undefined}>
+        <div className={styles.lens} data-desk-lens={lens.id} data-testid="project-screen">
+          <lens.Body />
+        </div>
       </div>
+      <CaptureField />
     </div>
   );
 }

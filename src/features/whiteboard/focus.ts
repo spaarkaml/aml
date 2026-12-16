@@ -14,3 +14,8 @@ export function stageIs(el: HTMLElement | null): void {
 export function focusStage(): void {
   panel?.focus();
 }
+
+/** Whether a stage is on screen: where the view is looking is only known while one is. */
+export function stageShown(): boolean {
+  return panel !== null;
+}

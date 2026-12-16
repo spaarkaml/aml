@@ -1,0 +1,36 @@
+/* What the Context panel adds for things on a Whiteboard (WP-5.12 A). The look of a body is
+   `bodies.module.css`'s; these are only the few things it has no field for. */
+.area {
+  width: 100%;
+  min-height: calc(var(--aml-row) * 2);
+  padding: var(--aml-space-1) var(--aml-space-2);
+  font: inherit;
+  line-height: 1.4;
+  color: var(--aml-text);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-highlight);
+  resize: vertical;
+}
+
+.select {
+  width: 100%;
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-1);
+  font: inherit;
+  color: var(--aml-text);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-highlight);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--aml-space-2);
+}
+
+.note {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--aml-text-2);
+}

@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { Icon } from "@/app/icons";
+import { useDeskStore } from "@/features/desk/store";
+import { newWhiteboard, showWhiteboard } from "@/features/navigation/screens";
 import { useProjectStore } from "@/features/project/store";
 import { useWhiteboardStore } from "@/features/whiteboard/store";
 import styles from "./rows.module.css";
@@ -8,12 +10,15 @@ import { Section } from "./Section";
 /**
  * The Project's Whiteboards (WP-5.12): each one, and *New Whiteboard…*. A row shows that
  * Whiteboard — what showing one is, is the Whiteboard's own (`whiteboard/store`), so this is
- * only the list and the two acts it already had.
+ * only the list and the two acts it already had. It stays open behind the other lenses, so a
+ * row is marked only while its Whiteboard is the one on screen.
  */
 export function WhiteboardsSection({ query = "" }: { query?: string }) {
   const project = useProjectStore((s) => s.project?.path ?? null);
   const list = useWhiteboardStore((s) => (s.listOf === project ? s.list : null));
   const open = useWhiteboardStore((s) => s.path);
+  // The Whiteboard is also what a device that has never chosen a lens sees.
+  const showing = useDeskStore((s) => s.lens === "whiteboard" || s.lens === "");
 
   // Read when the Project is entered, and again when a file is made or lost: one may also have
   // arrived from the other machine.
@@ -38,8 +43,8 @@ export function WhiteboardsSection({ query = "" }: { query?: string }) {
               <button
                 type="button"
                 className={styles.row}
-                aria-current={open === w.path ? "true" : undefined}
-                onClick={() => void useWhiteboardStore.getState().open(w.path)}
+                aria-current={showing && open === w.path ? "true" : undefined}
+                onClick={() => void showWhiteboard(w.path)}
                 data-testid={`whiteboard-row-${w.name}`}
               >
                 <Icon name="fit" size={13} className={styles.kind} />
@@ -53,7 +58,7 @@ export function WhiteboardsSection({ query = "" }: { query?: string }) {
         <button
           type="button"
           className={styles.add}
-          onClick={() => void useWhiteboardStore.getState().begin(project)}
+          onClick={() => void newWhiteboard(project)}
           data-testid="whiteboard-new"
         >
           New Whiteboard…

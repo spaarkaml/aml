@@ -15,11 +15,13 @@ import { noteTitle } from "@/lib/paths";
 import { subjectOf } from "./bodies";
 import styles from "./bodies.module.css";
 import { PartBody } from "./PartBody";
+import { PlaceHere } from "./PlaceHere";
 import { ProjectBody } from "./ProjectBody";
 import { peekAtText } from "./peek";
 import { SeveralBody } from "./SeveralBody";
 import { useDeskStore } from "./store";
 import { ThreadBody } from "./ThreadBody";
+import { WhiteboardSubject } from "./WhiteboardSubject";
 
 const NONE: AppearanceRow[] = [];
 
@@ -53,8 +55,10 @@ export function DeskContext() {
         <ThreadBody project={project} name={subject.name} />
       ) : subject.kind === "part" ? (
         <PartBody project={project} rel={subject.rel} />
-      ) : (
+      ) : subject.kind === "several" ? (
         <SeveralBody project={project} refs={subject.refs} />
+      ) : (
+        <WhiteboardSubject project={project} subject={subject} />
       )}
     </div>
   );
@@ -86,6 +90,8 @@ function NoteBody({ project, path }: { project: Project; path: string }) {
         </h2>
         {known ? null : <p className={styles.sub}>Not one of this Project's documents.</p>}
       </header>
+
+      <PlaceHere path={path} />
 
       {conflict ? (
         <p className={styles.notice} role="alert" data-testid="desk-conflict">

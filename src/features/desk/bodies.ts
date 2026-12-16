@@ -2,7 +2,7 @@ import { groupsOf, isWithinRel, statsOf } from "@/features/project/project";
 import { columnsOf, type ThreadStats, threadStats } from "@/features/project/threads";
 import type { BinderItem, Project } from "@/ipc";
 import { noteTitle } from "@/lib/paths";
-import { parseRef, type Ref } from "./selection";
+import { type OnBoard, parseRef, type Ref } from "./selection";
 
 /**
  * What the Desk's Context panel and status bar say about what is selected (WP-5.12), worked
@@ -19,6 +19,7 @@ export type Subject =
   | { kind: "note"; path: string }
   | { kind: "thread"; name: string }
   | { kind: "part"; rel: string }
+  | { kind: "idea" | "link" | "frame"; whiteboard: string; id: string }
   | { kind: "several"; refs: Ref[] };
 
 /** One thing selected is that thing; more is "several"; a reference nobody knows is dropped. */
@@ -146,10 +147,16 @@ export function shared(values: string[]): Shared {
 /** One row of the list of what is selected. */
 export interface SelectedRow {
   ref: Ref;
-  kind: "note" | "thread" | "part";
+  kind: "note" | "thread" | "part" | "idea" | "link" | "frame";
   title: string;
   /** A quiet word beside it: a document's words, "Thread", "Part", "Story bible". */
   detail: string;
+}
+
+/** A row for something on a Whiteboard: what it is, since its words are the Whiteboard's. */
+function onBoardRow(ref: Ref, kind: OnBoard): SelectedRow {
+  const title = kind === "idea" ? "An idea" : kind === "link" ? "A link" : "A frame";
+  return { ref, kind, title, detail: "Whiteboard" };
 }
 
 /** Several things selected, folded into what the Context panel can say and set at once. */
@@ -184,6 +191,8 @@ export function severalOf(project: Project | null, selection: Ref[]): Several {
     } else if (s?.kind === "part") {
       const part = project?.binder.find((i) => i.kind === "folder" && i.rel === s.rel);
       rows.push({ ref, kind: "part", title: part?.name ?? s.rel, detail: "Part" });
+    } else if (s?.kind === "idea" || s?.kind === "link" || s?.kind === "frame") {
+      rows.push(onBoardRow(ref, s.kind));
     }
   }
   return {
@@ -220,6 +229,9 @@ export function describeSelection(project: Project | null, selection: Ref[]): st
     const run = threadRun(project, subject.name);
     return run ? `${run.name} · ${plural(run.documents.length, "document")}` : subject.name;
   }
-  const part = partSummary(project, subject.rel);
-  return part ? `${part.item.name} · ${plural(part.words, "word")}` : subject.rel;
+  if (subject.kind === "part") {
+    const part = partSummary(project, subject.rel);
+    return part ? `${part.item.name} · ${plural(part.words, "word")}` : subject.rel;
+  }
+  return onBoardRow("", subject.kind).title;
 }

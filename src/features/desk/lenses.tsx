@@ -7,6 +7,8 @@ import { ThreadsScreen } from "@/features/project/ThreadsScreen";
 import type { Project } from "@/ipc";
 import type { Direction } from "./moves";
 import { shiftInOutliner, shiftInThreads, shiftOnCorkboard } from "./shift";
+import { WhiteboardControls } from "./WhiteboardControls";
+import { WhiteboardLens } from "./WhiteboardLens";
 
 /**
  * A lens: one way of laying a Project out in the Desk's centre (WP-5.12).
@@ -37,7 +39,9 @@ export interface Lens {
 }
 
 export const LENSES: Lens[] = [
-  // The Whiteboard goes here, first (WP-7.7).
+  // The Whiteboard is first (WP-5.12 A): it is where capture lands, and what a device that has
+  // never chosen a lens sees.
+  { id: "whiteboard", label: "Whiteboard", Body: WhiteboardLens, Controls: WhiteboardControls },
   {
     id: "corkboard",
     label: "Corkboard",

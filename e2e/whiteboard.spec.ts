@@ -68,6 +68,20 @@ async function newWhiteboard(page: Page, name: string) {
   await expect(page.getByTestId("whiteboard-panel")).toBeFocused();
 }
 
+/**
+ * An idea made on the canvas itself, by a double-click `dx`, `dy` from the middle, and left
+ * with Escape. (Typing with nothing selected is capture's now, and has its own spec.)
+ */
+async function ideaOnCanvas(page: Page, text: string, dx = 0, dy = 0) {
+  const stage = await page.getByTestId("whiteboard-stage").boundingBox();
+  if (!stage) throw new Error("no stage");
+  await page.mouse.dblclick(stage.x + stage.width / 2 + dx, stage.y + stage.height / 2 + dy);
+  await expect(page.getByTestId("diagram-label")).toBeFocused();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("diagram-label")).toHaveCount(0);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
@@ -85,7 +99,8 @@ test("a new Whiteboard is named in place and has no file until it has an idea", 
   await page.keyboard.press(`${mod}+k`);
   await page.getByTestId("palette-input").fill("New Whiteboard");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("whiteboard-screen")).toBeVisible();
+  // The Desk at the Whiteboard lens, asking for the name where the name goes.
+  await expect(page.getByTestId("project-screen")).toHaveAttribute("data-desk-lens", "whiteboard");
   const field = page.getByTestId("whiteboard-name-field");
   await expect(field).toBeFocused();
   await field.fill("Act two: what if?");
@@ -121,12 +136,12 @@ test("a new Whiteboard is named in place and has no file until it has an idea", 
   // It is in the Project's folder and not in the book: no part of that name in the Binder.
   await expect(page.getByTestId("binder-rows")).not.toContainText("whiteboards");
 
-  // Escape lets go of the idea, and with nothing left to let go of it closes the screen; the
-  // palette opens it again by name.
+  // Escape lets go of the idea, and that is all it does: the Whiteboard is the Desk's lens,
+  // not a screen to be dismissed. From another lens the palette brings it back by name.
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("whiteboard-bar")).toHaveCount(0);
   await expect(page.getByTestId("whiteboard-screen")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByTestId("project-tab-corkboard").click();
   await expect(page.getByTestId("whiteboard-screen")).toHaveCount(0);
   await page.keyboard.press(`${mod}+k`);
   await page.getByTestId("palette-input").fill("Open Whiteboard: Act two");
@@ -136,11 +151,14 @@ test("a new Whiteboard is named in place and has no file until it has an idea", 
   await expect(page.getByTestId("whiteboard-state")).toHaveText("Saved");
 });
 
-test("type, Return, type, Tab, type: three ideas, the third linked from the second", async ({
-  page,
-}) => {
+test("on the canvas: Return, Tab and the arrows go from card to card", async ({ page }) => {
   await newWhiteboard(page, "Keys");
-  // Never touching the mouse: the first key begins an idea.
+  // On the canvas itself the chain is the stage's own: the first idea is made by a double-click
+  // (typing with nothing selected is capture's, and `capture.spec.ts` has that chain), and
+  // from then on Return and Tab go from card to card.
+  const stage = await page.getByTestId("whiteboard-stage").boundingBox();
+  if (!stage) throw new Error("no stage");
+  await page.mouse.dblclick(stage.x + stage.width / 4, stage.y + stage.height / 4);
   await page.keyboard.type("Mara finds the letter");
   await expect(page.getByTestId("diagram-label")).toHaveValue("Mara finds the letter");
   await page.keyboard.press("Enter");
@@ -226,7 +244,7 @@ test("a document on a Whiteboard says what the Note says, and keeps its card thr
   expect(saved).toContain(">drafting</tspan>");
 
   // A change to the Note is a change to its card: the synopsis, typed on the Corkboard.
-  await page.getByTestId("open-corkboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
   await expect(page.getByTestId("whiteboard-screen")).toHaveCount(0);
   const synopsis = page.getByTestId("synopsis-part one/01 Arrival.md");
   await synopsis.fill("She arrives after dark.");
@@ -263,8 +281,7 @@ test("a document on a Whiteboard says what the Note says, and keeps its card thr
   // The mark is the editor's: the picture on disk is not told that a Note is missing.
   expect(await fileOf(page, "Plot")).not.toContain("Missing");
   await page.keyboard.press("Escape");
-  await page.keyboard.type("Still a Whiteboard");
-  await page.keyboard.press("Escape");
+  await ideaOnCanvas(page, "Still a Whiteboard", 250, 150);
   await expect.poll(() => fileOf(page, "Plot")).toContain("Still a Whiteboard");
 });
 
@@ -272,6 +289,9 @@ test("Make a Note turns an idea into a document where it is asked for, keeping i
   page,
 }) => {
   await newWhiteboard(page, "Loose ends");
+  const stage = await page.getByTestId("whiteboard-stage").boundingBox();
+  if (!stage) throw new Error("no stage");
+  await page.mouse.dblclick(stage.x + stage.width / 4, stage.y + stage.height / 4);
   await page.keyboard.type("The ferry");
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("It leaves without her.");
@@ -334,13 +354,15 @@ test("a card opens its Note, and Back returns to the Whiteboard where it was", a
 
   // Renamed where its name stands; the file follows, and nothing is left under the old name.
   await page.getByTestId("whiteboard-name").click();
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
   await page.getByTestId("whiteboard-rename-field").fill("Doors");
   await page.getByTestId("whiteboard-rename-field").press("Enter");
   await expect(page.getByTestId("whiteboard-name")).toHaveText("Doors");
   await expect.poll(async () => Object.keys(await files(page))).toEqual([FILE("Doors")]);
 
   // To the Trash, asked once.
-  await page.getByTestId("whiteboard-trash").click();
+  await page.getByTestId("whiteboard-name").click();
+  await page.getByRole("menuitem", { name: "Move to Trash…" }).click();
   await expect(page.getByTestId("whiteboard-trash")).toHaveText(
     "Move this Whiteboard to the Trash?",
   );
@@ -353,8 +375,7 @@ test("a Whiteboard changed somewhere else is never written over without being as
   page,
 }) => {
   await newWhiteboard(page, "Shared");
-  await page.keyboard.type("Ours");
-  await page.keyboard.press("Escape");
+  await ideaOnCanvas(page, "Ours", -200, -100);
   await expect.poll(() => fileOf(page, "Shared")).toContain("Ours");
 
   /** The other machine's write: the same file, different words, a newer mtime. */
@@ -373,9 +394,7 @@ test("a Whiteboard changed somewhere else is never written over without being as
     );
 
   await theirs("Theirs");
-  await page.keyboard.press("Escape");
-  await page.keyboard.type("Mine");
-  await page.keyboard.press("Escape");
+  await ideaOnCanvas(page, "Mine", 200, 100);
   // The write is refused, and said once; nothing on disk has changed.
   await expect(page.getByTestId("whiteboard-stale")).toBeVisible();
   expect(await fileOf(page, "Shared")).toContain("Theirs");
@@ -388,8 +407,7 @@ test("a Whiteboard changed somewhere else is never written over without being as
 
   // The same again, kept this time: ours goes over theirs because we said so.
   await theirs("Ours");
-  await page.keyboard.type("Mine");
-  await page.keyboard.press("Escape");
+  await ideaOnCanvas(page, "Mine", 200, 100);
   await expect(page.getByTestId("whiteboard-stale")).toBeVisible();
   await page.getByTestId("whiteboard-keep-mine").click();
   await expect(page.getByTestId("whiteboard-stale")).toHaveCount(0);

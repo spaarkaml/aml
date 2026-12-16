@@ -106,7 +106,10 @@ test("the Desk's own keys reach their commands on the Desk, and are left alone o
     expect(await press(page, shortcut), `${shortcut} is not ${id} on the Page`).toBeUndefined();
   }
 
+  // The Desk opens on its first lens, the Whiteboard, whose empty canvas gives the capture
+  // field the keys — and in a field the arrows are the field's. So: the Corkboard.
   await page.getByTestId("overview-project-The Salt Road").click();
+  await page.getByTestId("project-tab-corkboard").click();
   await expect(page.getByTestId("corkboard")).toBeVisible();
   for (const { id, shortcut } of scoped) {
     // Opening on the Page leaves the Desk, so there is always something selected to open,

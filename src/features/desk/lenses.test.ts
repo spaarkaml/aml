@@ -10,6 +10,8 @@ vi.mock("@/features/project/Outliner", () => ({
   Outliner: () => null,
   OutlinerControls: () => null,
 }));
+vi.mock("./WhiteboardLens", () => ({ WhiteboardLens: () => null }));
+vi.mock("./WhiteboardControls", () => ({ WhiteboardControls: () => null }));
 
 import { LENSES, lensesFor, lensFor } from "./lenses";
 
@@ -32,11 +34,13 @@ describe("the Desk's lenses", () => {
 
   it("offers Appearances only to a Project with a story bible", () => {
     expect(lensesFor(project(null)).map((lens) => lens.id)).toEqual([
+      "whiteboard",
       "corkboard",
       "threads",
       "outliner",
     ]);
     expect(lensesFor(project("Book/bible")).map((lens) => lens.id)).toEqual([
+      "whiteboard",
       "corkboard",
       "threads",
       "appearances",
@@ -51,10 +55,12 @@ describe("the Desk's lenses", () => {
 
   it("shows the lens last shown, and the first when this Project has not got it", () => {
     expect(lensFor(project("Book/bible"), "appearances")?.id).toBe("appearances");
-    expect(lensFor(project(null), "appearances")?.id).toBe("corkboard");
+    expect(lensFor(project(null), "appearances")?.id).toBe("whiteboard");
     expect(lensFor(project(null), "threads")?.id).toBe("threads");
     // A device that has never been on the Desk, or one that remembers a lens since removed.
-    expect(lensFor(project(null), "")?.id).toBe("corkboard");
-    expect(lensFor(project(null), "dashboard")?.id).toBe("corkboard");
+    // — which is the Whiteboard: the first lens, and where capture lands.
+    expect(lensFor(project(null), "")?.id).toBe("whiteboard");
+    expect(lensFor(project(null), "dashboard")?.id).toBe("whiteboard");
+    expect(lensFor(project(null), "corkboard")?.id).toBe("corkboard");
   });
 });

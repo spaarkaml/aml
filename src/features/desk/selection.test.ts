@@ -1,14 +1,17 @@
 import {
+  boardRef,
   extended,
   noteRef,
   notesIn,
   onlyNote,
+  onlyOnBoard,
   parseRef,
   partRef,
   renamed,
   threadRef,
   threadRenamed,
   toggled,
+  whiteboardRenamed,
 } from "./selection";
 
 const a = noteRef("Book/one/a.md");
@@ -28,7 +31,11 @@ describe("references", () => {
 
   it("are null when they name nothing this version knows", () => {
     // A later AML may select things this one has never heard of.
-    expect(parseRef("idea:whiteboard#7")).toBeNull();
+    expect(parseRef("frobnicate:whiteboard#7")).toBeNull();
+    // A Whiteboard's thing needs the file and the id both.
+    expect(parseRef("idea:whiteboard")).toBeNull();
+    expect(parseRef("link:#7")).toBeNull();
+    expect(parseRef("frame:Book/whiteboards/Plot.svg#")).toBeNull();
     expect(parseRef("note:")).toBeNull();
     expect(parseRef("nonsense")).toBeNull();
   });
@@ -82,5 +89,36 @@ describe("changing the selection", () => {
     expect(threadRenamed(selection, "Romance", "The debt")).toEqual([a, threadRef("The debt")]);
     expect(threadRenamed(selection, "Romance", "")).toEqual([a]);
     expect(threadRenamed(selection, "Other", "x")).toBe(selection);
+  });
+});
+
+describe("things on a Whiteboard", () => {
+  const file = "Book/whiteboards/Ideas.svg";
+
+  it("are named by the file and the id, whatever the file's name holds", () => {
+    expect(parseRef(boardRef("idea", file, "n2"))).toEqual({
+      kind: "idea",
+      whiteboard: file,
+      id: "n2",
+    });
+    expect(parseRef(boardRef("link", "Book/whiteboards/Act #2.svg", "e1"))).toEqual({
+      kind: "link",
+      whiteboard: "Book/whiteboards/Act #2.svg",
+      id: "e1",
+    });
+    expect(parseRef(boardRef("frame", file, "g4"))).toMatchObject({ kind: "frame", id: "g4" });
+  });
+
+  it("follow their Whiteboard through a rename and are let go of with it", () => {
+    const refs = [boardRef("idea", file, "n1"), noteRef("Book/one/a.md")];
+    const to = "Book/whiteboards/Plot.svg";
+    expect(whiteboardRenamed(refs, file, to)).toEqual([boardRef("idea", to, "n1"), refs[1]]);
+    // Nothing of it selected: the same array, so nothing that reads it is told it moved.
+    expect(whiteboardRenamed([noteRef("Book/one/a.md")], file, to)).toEqual([
+      noteRef("Book/one/a.md"),
+    ]);
+    expect(onlyOnBoard(refs, to)).toEqual([noteRef("Book/one/a.md")]);
+    expect(onlyOnBoard(refs, file)).toBe(refs);
+    expect(onlyOnBoard(refs, null)).toEqual([noteRef("Book/one/a.md")]);
   });
 });

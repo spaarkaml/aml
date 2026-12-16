@@ -1,6 +1,7 @@
 import type { Command } from "@/features/commands/registry";
 import { openSelected } from "@/features/navigation/screens";
 import { useProjectStore } from "@/features/project/store";
+import { focusCapture } from "./CaptureField";
 import { lensesFor, lensFor } from "./lenses";
 import type { Direction } from "./moves";
 import { peekAtText, spaceIsForPeek } from "./peek";
@@ -129,6 +130,16 @@ export const DESK_COMMANDS: Command[] = [
     shortcut: "space",
     when: () => atLens() && spaceIsForPeek(),
     run: () => peekAtText(!useDeskStore.getState().peek),
+  },
+  {
+    id: "desk.capture",
+    title: "Desk: Capture an Idea",
+    group: "Desk",
+    // ⌘N stays New Note; this is the field's own key, and it is rebindable like the rest.
+    shortcut: "mod+shift+n",
+    global: true,
+    when: deskShown,
+    run: () => void focusCapture(),
   },
   {
     id: "desk.clear",

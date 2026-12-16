@@ -156,8 +156,9 @@ test("one selection is shown in every lens and the Binder, and a change of lens 
   await expect(page.getByTestId(`binder-${ROAD_REL}`)).toHaveAttribute("data-selected", "");
   await expect(page.getByTestId("note-body")).toHaveAttribute("data-path", ROAD);
 
-  // ⌘1 is the first lens on the Desk (the Corkboard), and the card is still the one.
-  await page.keyboard.press(`${mod}+1`);
+  // ⌘2 is the Corkboard on the Desk (the Whiteboard is the first lens), and the card is still
+  // the one.
+  await page.keyboard.press(`${mod}+2`);
   await expect(page.getByTestId("corkboard")).toBeVisible();
   await expect(page.getByTestId(`card-${ROAD_REL}`)).toHaveAttribute("data-selected", "");
 
@@ -369,35 +370,40 @@ async function newWhiteboard(page: Page, name: string) {
   await expect(page.getByTestId("whiteboard-state")).toHaveText("Saved");
 }
 
-test("a Whiteboard opened over the Desk stays open while the selection loads behind it, and Escape comes back", async ({
+test("a Whiteboard is the Desk's lens: the selection loads behind it, and Escape lets go of it", async ({
   page,
 }) => {
   await enter(page);
   await toCorkboard(page);
   await newWhiteboard(page, "Plot");
-  // Escape lets go of the idea first, and then of the Whiteboard.
+  // Escape lets go of the idea, and that is all: the Whiteboard is a lens, not a screen.
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("whiteboard-screen")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("whiteboard-screen")).toHaveCount(0);
-  await expect(page.getByTestId("corkboard")).toBeVisible();
+  await expect(page.getByTestId("whiteboard-screen")).toBeVisible();
+  await expect(layout(page)).toHaveText("Desk");
 
-  // Selected and left at once: the Note reaches the editor after the Whiteboard has opened,
-  // and arriving there is not somebody opening a note.
+  // Selected and left at once: the Note reaches the editor after the lens has changed, and
+  // arriving there is not somebody opening a note.
+  await toCorkboard(page);
   await title(page, ARRIVAL_REL).click();
   await page.getByTestId("whiteboard-row-Plot").click();
   await page.waitForTimeout(500);
   await expect(page.getByTestId("whiteboard-screen")).toBeVisible();
+  await expect(layout(page)).toHaveText("Desk");
+  await expect(page.getByTestId("note-body")).toHaveAttribute("data-path", ARRIVAL);
 
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("corkboard")).toBeVisible();
+  // Back on the Corkboard it is the same card that is selected.
+  await toCorkboard(page);
+  await expect(page.getByTestId("whiteboard-screen")).toHaveCount(0);
   expect(await selectedRefs(page)).toEqual([`note:${ARRIVAL}`]);
 
-  // A note gone to from the Whiteboard is on the Page, with nothing waiting in front of it.
+  // And the Page from the Whiteboard is the Page, with nothing waiting in front of it.
   await page.getByTestId("whiteboard-row-Plot").click();
+  await expect(page.getByTestId("whiteboard-screen")).toBeVisible();
   await page.keyboard.press(`${mod}+Shift+l`);
-  await expect(page.getByTestId("whiteboard-screen")).toHaveCount(0);
   await expect(layout(page)).toHaveText("Page");
+  await expect(page.getByTestId("whiteboard-screen")).toHaveCount(0);
 });
 
 test("on the Desk, too, a card's facts are in one place and its Goals show the book's", async ({

@@ -1,4 +1,5 @@
 import type { FocusEvent, MouseEvent } from "react";
+import { useWhiteboardStore } from "@/features/whiteboard/store";
 import { type Box, type Direction, step } from "./moves";
 import type { Ref } from "./selection";
 import { useDeskStore } from "./store";
@@ -88,6 +89,12 @@ const onScreen = (el: HTMLElement) => el.getClientRects().length > 0;
 export function moveSelection(direction: Direction, extend: boolean): boolean {
   const within = scope();
   if (!within) return false;
+  // The Whiteboard's cards are in a drawing, not in the page: the stage knows where they are,
+  // and the Desk's selection follows it (`boardSync.ts`).
+  if (within.getAttribute("data-desk-lens") === "whiteboard") {
+    useWhiteboardStore.getState().step(direction);
+    return true;
+  }
   const els = [...within.querySelectorAll<HTMLElement>("[data-ref]")].filter(onScreen);
   const desk = useDeskStore.getState();
   const cursor = desk.selection.at(-1) ?? null;

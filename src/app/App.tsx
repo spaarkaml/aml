@@ -19,8 +19,6 @@ import { useTabsSync } from "@/features/tabs/useTabsSync";
 import { UpdateScreen } from "@/features/update/UpdateScreen";
 import { useViewsStore } from "@/features/views/store";
 import { ViewScreen } from "@/features/views/ViewScreen";
-import { useWhiteboardStore } from "@/features/whiteboard/store";
-import { WhiteboardScreen } from "@/features/whiteboard/WhiteboardScreen";
 import { watchWhiteboards } from "@/features/whiteboard/watch";
 import { type AppInfo, commands } from "@/ipc";
 import { registerShellCommands } from "./commands";
@@ -52,7 +50,6 @@ function AppShell() {
   const notePath = useEditorStore((s) => s.path);
   const desk = useDeskShown();
   const viewOpen = useViewsStore((s) => s.view !== null);
-  const whiteboardOpen = useWhiteboardStore((s) => s.path !== null || s.naming !== null);
   useFolioEvents();
   useTabsSync();
   // The Desk and a View are places: Back returns to the one a note was opened from.
@@ -77,9 +74,7 @@ function AppShell() {
   return (
     <Shell info={info} left={<LeftPanel />} right={<ContextPanel />}>
       {!booted ? null : folio ? (
-        whiteboardOpen ? (
-          <WhiteboardScreen />
-        ) : viewOpen ? (
+        viewOpen ? (
           <ViewScreen />
         ) : (
           // The Desk has the centre while it is the Layout. The editor is the same instance on

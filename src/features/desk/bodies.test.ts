@@ -93,12 +93,24 @@ describe("what the Context panel is about", () => {
   it("is several once there is more than one, and ignores what it does not know", () => {
     const refs = [n("one/01 Arrival"), threadRef("Debt")];
     expect(subjectOf(refs)).toEqual({ kind: "several", refs });
-    // An idea on a Whiteboard, selected by a later AML: not this panel's to describe.
-    expect(subjectOf([n("one/01 Arrival"), "idea:board#3"])).toEqual({
+    // Something a later AML selects: not this panel's to describe.
+    expect(subjectOf([n("one/01 Arrival"), "frobnicate:board#3"])).toEqual({
       kind: "note",
       path: "Book/one/01 Arrival.md",
     });
-    expect(subjectOf(["idea:board#3"])).toEqual({ kind: "nothing" });
+    expect(subjectOf(["frobnicate:board#3"])).toEqual({ kind: "nothing" });
+  });
+
+  it("is an idea, a link or a frame on a Whiteboard, and several with a Note beside it", () => {
+    expect(subjectOf(["idea:Book/whiteboards/Ideas.svg#n3"])).toEqual({
+      kind: "idea",
+      whiteboard: "Book/whiteboards/Ideas.svg",
+      id: "n3",
+    });
+    expect(subjectOf(["link:Book/whiteboards/Ideas.svg#e1"])).toMatchObject({ kind: "link" });
+    expect(subjectOf(["frame:Book/whiteboards/Ideas.svg#g1"])).toMatchObject({ kind: "frame" });
+    const refs = [n("one/01 Arrival"), "idea:Book/whiteboards/Ideas.svg#n3"];
+    expect(subjectOf(refs)).toEqual({ kind: "several", refs });
   });
 });
 

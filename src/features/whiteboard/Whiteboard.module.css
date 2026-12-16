@@ -1,40 +1,12 @@
-/* A Whiteboard takes the page as a View does (ADR-013), but edge to edge: the canvas is the
-   point of it, so the head is one quiet row and everything under it is the stage. */
+/* A Whiteboard is the Desk's first lens (WP-5.12 A), edge to edge: the canvas is the point of
+   it, so there is no head — its name and controls are in the path bar — and everything here
+   is the stage. */
 .screen {
   height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--aml-bg);
-}
-
-.head {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: var(--aml-space-2);
-  padding: var(--aml-space-2) var(--aml-space-4);
-}
-
-.name {
-  margin: 0;
-  padding: 0 var(--aml-space-1);
-  height: var(--aml-row);
-  font: inherit;
-  font-size: var(--aml-size-lg);
-  font-weight: var(--aml-weight-semi);
-  color: var(--aml-text);
-  border: 0;
-  border-radius: var(--aml-radius-sm);
-  background: transparent;
-  cursor: default;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.name:hover {
-  background: var(--aml-highlight);
 }
 
 .nameField {
@@ -51,10 +23,6 @@
 
 .stateError {
   color: var(--aml-callout-danger);
-}
-
-.spacer {
-  flex: 1 1 auto;
 }
 
 .tool,
@@ -88,24 +56,6 @@
 
 .danger {
   background: color-mix(in srgb, var(--aml-accent) 18%, var(--aml-surface));
-  color: var(--aml-text);
-}
-
-.close {
-  flex: 0 0 auto;
-  width: var(--aml-row);
-  height: var(--aml-row);
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--aml-radius);
-  background: transparent;
-  color: var(--aml-text-3);
-  cursor: default;
-}
-
-.close:hover {
-  background: var(--aml-highlight);
   color: var(--aml-text);
 }
 
