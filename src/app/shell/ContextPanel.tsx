@@ -1,4 +1,6 @@
 import { ProjectSection, useNoteProject } from "@/features/context/ProjectSection";
+import { DeskContext } from "@/features/desk/DeskContext";
+import { useDeskShown } from "@/features/desk/shown";
 import { GoalsSection } from "@/features/goals/GoalsSection";
 import { GraphPanel } from "@/features/graph/GraphPanel";
 import { BacklinksPanel } from "@/features/links/BacklinksPanel";
@@ -6,8 +8,16 @@ import { OutlinePanel } from "@/features/outline/OutlinePanel";
 import { PropertiesPanel } from "@/features/properties/PropertiesPanel";
 import styles from "./shell.module.css";
 
-/** Right-hand panel: everything about the open note that is not its text. */
+/**
+ * Right-hand panel. On the Page: everything about the open note that is not its text. On the
+ * Desk: whatever is selected there, and with nothing selected the Project (WP-5.12).
+ */
 export function ContextPanel() {
+  const desk = useDeskShown();
+  return desk ? <DeskContext /> : <PageContext />;
+}
+
+function PageContext() {
   // Only a note that is in a Project has anything to say here, so most notes have no section.
   const inProject = useNoteProject();
   return (

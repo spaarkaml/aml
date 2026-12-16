@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useConflictsStore } from "@/features/conflicts/store";
 import { todayIso } from "@/features/daily/dates";
+import { DeskStatus } from "@/features/desk/DeskStatus";
+import { useDeskShown } from "@/features/desk/shown";
 import { useEditorStore } from "@/features/editor/store";
 import { useFolioStore } from "@/features/folio/store";
 import { ProgressRing } from "@/features/goals/ProgressRing";
@@ -42,6 +44,7 @@ export function StatusBar({ info }: { info: AppInfo | null }) {
   const todayWords = useGoalsStore((s) => s.history[todayIso()] ?? 0);
   const openStats = useStatsStore((s) => s.setOpen);
   const openUpdate = useUpdateStore((s) => s.setOpen);
+  const desk = useDeskShown();
   const updateReady = useUpdateStore(updateOnOffer);
   const newVersion = useUpdateStore((s) => s.info?.version ?? null);
   // Sync is polled from launch, not from the first Folio: the sidecar starts with the app,
@@ -58,16 +61,23 @@ export function StatusBar({ info }: { info: AppInfo | null }) {
   const syncLabel = describeSync(syncStatus, folioRoot, disconnectedSince);
   return (
     <footer className={styles.statusbar}>
-      <button
-        type="button"
-        className={styles.statusButton}
-        onClick={() => openStats(true)}
-        title="Statistics for this note"
-        data-testid="word-count"
-      >
-        {words.toLocaleString("en-AU")} {words === 1 ? "word" : "words"}
-      </button>
-      {path ? <span>{readingMinutes(words)} min read</span> : null}
+      {/* The Page counts the note being written; the Desk, the Project being planned. */}
+      {desk ? (
+        <DeskStatus />
+      ) : (
+        <>
+          <button
+            type="button"
+            className={styles.statusButton}
+            onClick={() => openStats(true)}
+            title="Statistics for this note"
+            data-testid="word-count"
+          >
+            {words.toLocaleString("en-AU")} {words === 1 ? "word" : "words"}
+          </button>
+          {path ? <span>{readingMinutes(words)} min read</span> : null}
+        </>
+      )}
       {dailyGoal > 0 ? (
         <button
           type="button"

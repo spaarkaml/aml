@@ -20,7 +20,14 @@ interface EditorState {
   error: string | null;
   /** A save was refused because the file on disk is not the one we read. */
   conflict: { diskMtime: number | null } | null;
+  /**
+   * Reads `path` into the editor, saving what was there first. Resolves false only when the
+   * note could not be read; an `open` overtaken by a later one resolves true and changes
+   * nothing — the last note asked for is the one that arrives.
+   */
   open: (path: string) => Promise<boolean>;
+  /** Abandons a note still being read: the one already here is the one wanted after all. */
+  stay: () => void;
   /** Called by the editor on every transaction with the current document. */
   changed: (doc: PmNode) => void;
   saveNow: () => Promise<boolean>;
@@ -36,6 +43,17 @@ interface EditorState {
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let latest: PmNode | null = null;
+/**
+ * Which `open` is the current one. Reading a note is two awaits — the save of the one before
+ * it, then the read — and a selection moving across cards (WP-5.12) asks for the next before
+ * the last has arrived. Whichever read finished last used to win, which is not the same as
+ * whichever was asked for last.
+ */
+let opening = 0;
+/** The note the current `open` is bringing, until it has arrived. */
+let arriving: string | null = null;
+/** The write on its way to disk, if there is one. */
+let writing: Promise<boolean> | null = null;
 
 function cancelTimer() {
   if (timer) clearTimeout(timer);
@@ -54,9 +72,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   conflict: null,
 
   open: async (path) => {
+    const mine = ++opening;
+    arriving = path;
+    // What was typed into the note being left is on disk before anything replaces it.
     if (get().dirty) await get().saveNow();
+    if (mine !== opening) return true;
     cancelTimer();
     const r = await commands.noteRead(path);
+    if (mine !== opening) return true;
+    arriving = null;
     if (r.status === "error") {
       set({ error: describeFolioError(r.error) });
       return false;
@@ -76,6 +100,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     return true;
   },
 
+  stay: () => {
+    // Only a different note is turned away: this one being read again (after a conflict was
+    // resolved, or the file changed on disk) is still wanted.
+    if (arriving === null || arriving === get().path) return;
+    opening += 1;
+    arriving = null;
+  },
+
   changed: (doc) => {
     latest = doc;
     // Keep `doc` current (without bumping docVersion) so a remounted editor resumes from
@@ -89,23 +121,38 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   saveNow: async () => {
+    // One write at a time. A second begun while the first is in flight would carry the same
+    // expected mtime, and be refused as a conflict with a change AML made itself.
+    while (writing) await writing;
     const { path, mtime, dirty, conflict } = get();
     if (!path || !latest || !dirty || conflict) return false;
     cancelTimer();
     set({ saving: true });
     const text = docToMarkdown(latest);
-    const r = await commands.noteWrite(path, text, mtime);
-    if (r.status === "error") {
-      if (r.error.kind === "conflict") {
-        set({ saving: false, conflict: { diskMtime: r.error.detail.disk_mtime } });
-      } else {
-        set({ saving: false, error: describeFolioError(r.error) });
+    const write = (async () => {
+      const r = await commands.noteWrite(path, text, mtime);
+      if (r.status === "error") {
+        if (r.error.kind === "conflict") {
+          set({ saving: false, conflict: { diskMtime: r.error.detail.disk_mtime } });
+        } else {
+          set({ saving: false, error: describeFolioError(r.error) });
+        }
+        return false;
       }
-      return false;
+      // Only clear dirty if nothing changed while the write was in flight.
+      set((s) => ({
+        saving: false,
+        mtime: r.data.mtime,
+        dirty: s.dirty && latest !== latestAtSave,
+      }));
+      return true;
+    })();
+    writing = write;
+    try {
+      return await write;
+    } finally {
+      if (writing === write) writing = null;
     }
-    // Only clear dirty if nothing changed while the write was in flight.
-    set((s) => ({ saving: false, mtime: r.data.mtime, dirty: s.dirty && latest !== latestAtSave }));
-    return true;
   },
 
   reloadFromDisk: async () => {
@@ -151,7 +198,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   close: async () => {
+    // Closing is the last word too: a note still being read must not arrive after it.
+    const mine = ++opening;
+    arriving = null;
     if (get().dirty && !get().conflict) await get().saveNow();
+    if (mine !== opening) return;
     cancelTimer();
     latest = null;
     set({

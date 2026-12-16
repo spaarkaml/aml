@@ -118,8 +118,9 @@ export function Overview() {
                   type="button"
                   className={styles.tile}
                   onClick={() => {
-                    void enterProject(p.path);
-                    openPanel("left");
+                    // Entering lands on the Desk, and it is the Desk's Browser that is opened:
+                    // asked for before the Layout changed, it would be the Page's.
+                    void enterProject(p.path).then(() => openPanel("left"));
                   }}
                   data-testid={`overview-project-${p.path}`}
                 >

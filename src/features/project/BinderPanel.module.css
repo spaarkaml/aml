@@ -129,6 +129,12 @@
   color: var(--aml-primary);
 }
 
+/* Selected on the Desk (WP-5.12): the tint every list of the Desk uses for it. */
+.part[data-selected],
+.document[data-selected] {
+  background: color-mix(in srgb, var(--aml-primary) 16%, transparent);
+}
+
 .kind {
   flex: none;
   color: var(--aml-text-3);

@@ -204,3 +204,20 @@
   width: 12px;
   height: 12px;
 }
+
+/* Selected (WP-5.12). The selected bible note's row and the selected document's column are
+   tinted, and where they cross is where the one names the other. After the hover rule above,
+   so resting the pointer on a selected row does not hide that it is selected. */
+.grid .column[data-lit],
+.grid .cell[data-lit] {
+  background: color-mix(in srgb, var(--aml-primary) 8%, var(--aml-surface));
+}
+
+.grid tbody tr[data-row-selected] .cell,
+.grid tbody tr[data-row-selected] .who {
+  background: color-mix(in srgb, var(--aml-primary) 14%, var(--aml-surface));
+}
+
+.grid .column[data-selected] .columnButton {
+  color: var(--aml-primary);
+}

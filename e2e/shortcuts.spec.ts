@@ -25,21 +25,43 @@ function playwrightKey(shortcut: string): string {
   return [...mods, named].join("+");
 }
 
-async function bound(page: Page): Promise<Array<{ id: string; shortcut: string }>> {
+interface Bound {
+  id: string;
+  shortcut: string;
+  /** The command says where its shortcut applies (WP-5.12): the Desk's own keys. */
+  scoped: boolean;
+}
+
+async function bound(page: Page): Promise<Bound[]> {
   return page.evaluate(() => {
     const registry = (
       window as unknown as {
         __amlCommands: {
-          all: () => Array<{ id: string }>;
+          all: () => Array<{ id: string; when?: () => boolean }>;
           shortcutOf: (c: { id: string }) => string | undefined;
         };
       }
     ).__amlCommands;
     return registry
       .all()
-      .map((c) => ({ id: c.id, shortcut: registry.shortcutOf(c) ?? "" }))
+      .map((c) => ({
+        id: c.id,
+        shortcut: registry.shortcutOf(c) ?? "",
+        scoped: typeof c.when === "function",
+      }))
       .filter((c) => c.shortcut !== "");
   });
+}
+
+/** Presses `shortcut` and says which command, if any, it reached. */
+async function press(page: Page, shortcut: string): Promise<string | undefined> {
+  await page.evaluate(() => {
+    (window as unknown as { __amlLastCommand?: string | undefined }).__amlLastCommand = undefined;
+  });
+  await page.keyboard.press(playwrightKey(shortcut));
+  return page.evaluate(
+    () => (window as unknown as { __amlLastCommand?: string | undefined }).__amlLastCommand,
+  );
 }
 
 test.beforeEach(async ({ page }) => {
@@ -61,17 +83,39 @@ test("every bound shortcut reaches its command", async ({ page }) => {
   await page.getByTestId("folio-tree").getByText("Inbox", { exact: true }).click();
   await expect(page.getByRole("tab", { selected: true })).toContainText("Inbox");
 
-  for (const { id, shortcut } of commands) {
-    await page.evaluate(() => {
-      (window as unknown as { __amlLastCommand?: string | undefined }).__amlLastCommand = undefined;
-    });
-    await page.keyboard.press(playwrightKey(shortcut));
-    const ran = await page.evaluate(
-      () => (window as unknown as { __amlLastCommand?: string | undefined }).__amlLastCommand,
-    );
-    expect(ran, `${shortcut} should run ${id}`).toBe(id);
+  // The Desk's own keys (WP-5.12) are pressed below, on the Desk: here they are not theirs.
+  for (const { id, shortcut } of commands.filter((c) => !c.scoped)) {
+    expect(await press(page, shortcut), `${shortcut} should run ${id}`).toBe(id);
     // Whatever the command opened (palette, Quick Open, a rename field) gets out of the way.
     await page.keyboard.press("Escape");
+  }
+});
+
+test("the Desk's own keys reach their commands on the Desk, and are left alone on the Page", async ({
+  page,
+}) => {
+  const scoped = (await bound(page)).filter((c) => c.scoped);
+  // The arrows, the arrows with Shift, and Open on the Page.
+  expect(scoped.map((c) => c.id)).toEqual(
+    expect.arrayContaining(["desk.move.left", "desk.extend.down", "desk.open"]),
+  );
+
+  // On the Page — the Overview, with nothing focused — none of them is a command: the arrow
+  // keys scroll and move carets as they always have.
+  for (const { id, shortcut } of scoped) {
+    expect(await press(page, shortcut), `${shortcut} is not ${id} on the Page`).toBeUndefined();
+  }
+
+  await page.getByTestId("overview-project-The Salt Road").click();
+  await expect(page.getByTestId("corkboard")).toBeVisible();
+  for (const { id, shortcut } of scoped) {
+    // Opening on the Page leaves the Desk, so there is always something selected to open,
+    // and the Desk is come back to for the next key.
+    if ((await page.getByTestId("layout-toggle").innerText()) !== "Desk") {
+      await page.keyboard.press(`${mod}+Shift+L`);
+      await expect(page.getByTestId("corkboard")).toBeVisible();
+    }
+    expect(await press(page, shortcut), `${shortcut} should run ${id}`).toBe(id);
   }
 });
 

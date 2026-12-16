@@ -3,6 +3,8 @@ import { AppearanceScreen } from "@/features/appearance/AppearanceScreen";
 import { useAppearance } from "@/features/appearance/useAppearance";
 import { CommandPalette } from "@/features/commands/CommandPalette";
 import { useGlobalShortcuts } from "@/features/commands/useGlobalShortcuts";
+import { DeskBar } from "@/features/desk/DeskBar";
+import { useDeskShown } from "@/features/desk/shown";
 import { useAutoTitle } from "@/features/editor/useAutoTitle";
 import { useGoals } from "@/features/goals/useGoals";
 import { useLayoutStore } from "@/features/layout/store";
@@ -35,6 +37,7 @@ export function Shell({ info, left, right, children }: Props) {
   const rightPanel = useLayoutStore((s) => s.right);
   const closeOverlays = useLayoutStore((s) => s.closeOverlays);
   const zen = useWritingStore((s) => s.zen);
+  const desk = useDeskShown();
   const setZen = useWritingStore((s) => s.setZen);
   const overlayOpen =
     (leftPanel.open && !leftPanel.pinned) || (rightPanel.open && !rightPanel.pinned);
@@ -79,7 +82,7 @@ export function Shell({ info, left, right, children }: Props) {
       <TopBar />
       {/* Where you are. Its own line, so switching or closing a tab never moves the tabs. */}
       <nav className={styles.pathbar} aria-label="Breadcrumb" data-testid="breadcrumb">
-        <Breadcrumb />
+        {desk ? <DeskBar /> : <Breadcrumb />}
       </nav>
       <div className={styles.body}>
         <SidePanel side="left" title="Browser">

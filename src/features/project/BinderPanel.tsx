@@ -1,8 +1,12 @@
 import { type DragEvent, type KeyboardEvent, useEffect, useState } from "react";
 import { Icon } from "@/app/icons";
 import { InlineField } from "@/app/ui/InlineField";
+import { selectable, useSelected } from "@/features/desk/pick";
+import { noteRef, partRef } from "@/features/desk/selection";
+import { deskShown, useDeskShown } from "@/features/desk/shown";
 import { useEditorStore } from "@/features/editor/store";
 import { useBrowserStore } from "@/features/folio/browserStore";
+import { goToScreen, showProject } from "@/features/navigation/screens";
 import { useTabsStore } from "@/features/tabs/store";
 import type { BinderItem } from "@/ipc";
 import styles from "./BinderPanel.module.css";
@@ -24,12 +28,15 @@ interface Adding {
  * The Binder (WP-5.2): the Project's documents in reading order, which is the order a
  * compile will use. It replaces the Folio tree in the Browser while a Project is open —
  * inside a book the whole Folio is noise — and the header is the way back out.
+ *
+ * On the Page a row opens its document. On the Desk (WP-5.12) the Binder is one more view of
+ * the same Project the lens is showing, so a row selects — ⇧ or ⌘ for several, the arrow
+ * keys to move — and a double-click opens.
  */
 export function BinderPanel() {
   const project = useProjectStore((s) => s.project);
-  const screen = useProjectStore((s) => s.screen);
+  const desk = useDeskShown();
   const leave = useProjectStore((s) => s.leave);
-  const show = useProjectStore((s) => s.show);
   const addBible = useProjectStore((s) => s.addBible);
   const addDocument = useProjectStore((s) => s.addDocument);
   const addPart = useProjectStore((s) => s.addPart);
@@ -87,16 +94,16 @@ export function BinderPanel() {
         testId="add-to-binder"
         className={styles.rename}
         style={{ marginLeft: 6 + addDepth * 14 }}
-        // With a Project screen up the Binder is a list beside the planning, and a list is
-        // added to more than once. With the editor up, a new document is for writing in:
-        // it is named, and then it is opened.
-        keepOpen={adding.kind === "folder" || screen !== null}
+        // On the Desk the Binder is a list beside the planning, and a list is added to more
+        // than once. On the Page a new document is for writing in: it is named, and then
+        // it is opened.
+        keepOpen={adding.kind === "folder" || desk}
         onCommit={async (name) => {
           if (adding.kind === "folder") {
             await addPart(name, adding.parent);
             return;
           }
-          const stay = useProjectStore.getState().screen !== null;
+          const stay = deskShown();
           if (!stay) setAdding(null);
           const path = await addDocument(name, adding.parent);
           if (path && !stay) openTab(path);
@@ -122,8 +129,8 @@ export function BinderPanel() {
         <button
           type="button"
           className={styles.title}
-          onClick={() => show("dashboard")}
-          title="Project dashboard"
+          onClick={() => void showProject()}
+          title="The Project on the Desk: its goal, its words and its threads"
           data-testid="binder-title"
         >
           <Icon name="book" size={13} />
@@ -147,41 +154,67 @@ export function BinderPanel() {
           + Part
         </button>
       </div>
-      <div className={styles.toolbar}>
-        <button type="button" onClick={() => show("corkboard")} data-testid="open-corkboard">
-          Corkboard
-        </button>
-        <button type="button" onClick={() => show("threads")} data-testid="open-threads">
-          Threads
-        </button>
-        {/* Nothing is seeded (WP-5.9): until a story bible is asked for, this is where to ask. */}
-        {project.bible ? (
-          <button type="button" onClick={() => show("appearances")} data-testid="open-appearances">
-            Appearances
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void addBible()}
-            title="Characters, places, factions and items as notes beside the manuscript, and where each turns up in it"
-            data-testid="binder-bible-add"
-          >
-            + Story Bible
-          </button>
-        )}
-      </div>
+      {/* The ways to the Desk's lenses, from the Page. On the Desk the lens control in the
+          top bar is that, and a second set here would be a second thing to keep in step. */}
+      {!desk || !project.bible ? (
+        <div className={styles.toolbar}>
+          {desk ? null : (
+            <>
+              <button
+                type="button"
+                onClick={() => void goToScreen("corkboard")}
+                data-testid="open-corkboard"
+              >
+                Corkboard
+              </button>
+              <button
+                type="button"
+                onClick={() => void goToScreen("threads")}
+                data-testid="open-threads"
+              >
+                Threads
+              </button>
+            </>
+          )}
+          {/* Nothing is seeded (WP-5.9): until a story bible is asked for, this is where to ask. */}
+          {project.bible ? (
+            <button
+              type="button"
+              onClick={() => void goToScreen("appearances")}
+              data-testid="open-appearances"
+            >
+              Appearances
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void addBible()}
+              title="Characters, places, factions and items as notes beside the manuscript, and where each turns up in it"
+              data-testid="binder-bible-add"
+            >
+              + Story Bible
+            </button>
+          )}
+        </div>
+      ) : null}
 
       {rows.length === 0 && !adding ? (
         <p className={styles.empty}>
           Nothing in this Project yet. Add a document, or drop notes into its folder.
         </p>
       ) : (
-        <ul className={styles.rows} data-testid="binder-rows">
+        <ul
+          className={styles.rows}
+          // With the keyboard in here, the arrow keys walk these rows, not the lens.
+          data-desk-scope={desk ? "" : undefined}
+          data-testid="binder-rows"
+        >
           {addAfter === -1 ? field : null}
           {rows.flatMap((item, i) => [
             <Row
               key={item.rel}
               item={item}
+              desk={desk}
               renaming={renaming === item.path}
               startRename={startRename}
               openMenu={(at) => setMenu({ ...at, path: item.path })}
@@ -205,14 +238,18 @@ export function BinderPanel() {
 
 interface RowProps {
   item: BinderItem;
+  /** On the Desk a row selects; on the Page it opens. */
+  desk: boolean;
   renaming: boolean;
   startRename: (path: string | null) => void;
   openMenu: (at: Point) => void;
 }
 
-function Row({ item, renaming, startRename, openMenu }: RowProps) {
+function Row({ item, desk, renaming, startRename, openMenu }: RowProps) {
   const openTab = useTabsStore((s) => s.open);
   const current = useEditorStore((s) => s.path === item.path);
+  const ref = item.kind === "folder" ? partRef(item.rel) : noteRef(item.path);
+  const selected = useSelected(ref);
   const include = useProjectStore((s) => s.include);
   const drop = useProjectStore((s) => s.drop);
   const nest = useProjectStore((s) => s.nest);
@@ -249,7 +286,12 @@ function Row({ item, renaming, startRename, openMenu }: RowProps) {
         data-band={band ?? undefined}
         data-out={item.include ? undefined : ""}
         data-testid={`binder-${item.rel}`}
-        aria-current={current ? "true" : undefined}
+        // The Page marks the note being written; the Desk marks what is selected.
+        aria-current={current && !desk ? "true" : undefined}
+        {...(desk ? selectable(ref, selected) : {})}
+        onDoubleClick={() => {
+          if (desk && !isFolder) openTab(item.path);
+        }}
         onDragStart={(e) => {
           e.dataTransfer.setData(DRAG_TYPE, item.rel);
           e.dataTransfer.effectAllowed = "move";
@@ -269,9 +311,13 @@ function Row({ item, renaming, startRename, openMenu }: RowProps) {
           if (where === "into") void nest(from, item.rel);
           else void drop(from, item.rel, where === "before");
         }}
-        onClick={() => {
-          if (!isFolder) openTab(item.path);
-        }}
+        {...(desk
+          ? {}
+          : {
+              onClick: () => {
+                if (!isFolder) openTab(item.path);
+              },
+            })}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.key === "F2") {
             e.preventDefault();

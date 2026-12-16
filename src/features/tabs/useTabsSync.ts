@@ -17,13 +17,14 @@ import { useTabsStore } from "./store";
 /**
  * Glue between the Folio, the tab list and the single editor instance:
  * - the tabs store follows the open Folio (per-Folio tab lists, restored on reopen);
- * - the editor follows the active tab, closing a tab whose note no longer exists.
+ * - the editor follows the active tab, closing a tab whose note no longer exists — or, while
+ *   the Desk has a note selected, that note, which is shown without a tab (WP-5.12).
  * Mount once in App.
  */
 export function useTabsSync(): void {
   const root = useFolioStore((s) => s.folio?.root ?? null);
-  const active = useTabsStore((s) =>
-    s.folioRoot ? (s.byFolio[s.folioRoot]?.active ?? null) : null,
+  const shown = useTabsStore(
+    (s) => s.transient ?? (s.folioRoot ? (s.byFolio[s.folioRoot]?.active ?? null) : null),
   );
 
   useEffect(() => {
@@ -56,15 +57,22 @@ export function useTabsSync(): void {
 
   useEffect(() => {
     const editor = useEditorStore.getState();
-    if (active === editor.path) return;
-    if (!active) {
+    if (shown === editor.path) {
+      // Wanted after all: a note still being read for a selection that has moved back is
+      // not to arrive on top of this one.
+      editor.stay();
+      return;
+    }
+    if (!shown) {
       void editor.close();
       return;
     }
-    void editor.open(active).then((ok) => {
-      if (!ok && useTabsStore.getState().current().active === active) {
-        useTabsStore.getState().close(active);
-      }
+    void editor.open(shown).then((ok) => {
+      if (ok) return;
+      const tabs = useTabsStore.getState();
+      // A note that is not there cannot be shown: a selection lets go of it, a tab closes.
+      if (tabs.transient === shown) tabs.setTransient(null);
+      else if (tabs.current().active === shown) tabs.close(shown);
     });
-  }, [active]);
+  }, [shown]);
 }

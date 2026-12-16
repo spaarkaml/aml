@@ -11,18 +11,37 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId("layout-toggle")).toBeVisible();
 });
 
-test("boots with wordmark, status info and pinned Browser (Desk layout)", async ({ page }) => {
+// WP-5.12: a new device starts on the Page (the Desk is a Project's, and there is none yet),
+// with the Browser pinned as a new device always had it.
+test("boots with wordmark, status info and pinned Browser (the Page)", async ({ page }) => {
   await expect(page.getByText("A meaningful life")).toBeVisible();
   await expect(page.getByTestId("app-info")).toContainText("0.0.0-browser");
+  await expect(page.getByTestId("layout-toggle")).toHaveText("Page");
   await expect(page.getByTestId("panel-left")).toHaveAttribute("data-pinned", "true");
+  await expect(page.getByTestId("panel-right")).toHaveCount(0);
 });
 
-test("layout shortcut switches Desk → Page and persists across reload", async ({ page }) => {
+// WP-5.12: the Layouts no longer differ by a preset for one pair of panels — each has its
+// own. The Desk starts with both pinned, and the Page is as it was left on the way back.
+test("layout shortcut switches Page → Desk, each with its own panels, and persists", async ({
+  page,
+}) => {
+  // Arrange the Page: its Browser is put away.
+  await page.keyboard.press(`${mod}+Shift+E`);
+  await expect(page.getByTestId("panel-left")).toHaveCount(0);
+
+  await page.keyboard.press(`${mod}+Shift+L`);
+  await expect(page.getByTestId("layout-toggle")).toHaveText("Desk");
+  await expect(page.getByTestId("panel-left")).toHaveAttribute("data-pinned", "true");
+  await expect(page.getByTestId("panel-right")).toHaveAttribute("data-pinned", "true");
+  await page.reload();
+  await expect(page.getByTestId("layout-toggle")).toHaveText("Desk");
+  await expect(page.getByTestId("panel-right")).toHaveAttribute("data-pinned", "true");
+
   await page.keyboard.press(`${mod}+Shift+L`);
   await expect(page.getByTestId("layout-toggle")).toHaveText("Page");
   await expect(page.getByTestId("panel-left")).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByTestId("layout-toggle")).toHaveText("Page");
+  await expect(page.getByTestId("panel-right")).toHaveCount(0);
 });
 
 test("context panel opens as an overlay, Escape closes it, pin keeps it", async ({ page }) => {

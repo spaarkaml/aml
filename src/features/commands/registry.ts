@@ -13,6 +13,11 @@ export interface Command {
   global?: boolean;
   /** Not listed in the palette (shortcut-only, e.g. "Go to Tab 3"). */
   hidden?: boolean;
+  /**
+   * Where the shortcut applies. Elsewhere the key is not this command's and is left alone —
+   * which is what lets the Desk have the arrow keys without taking them from the Page.
+   */
+  when?: () => boolean;
   run: () => void;
 }
 
@@ -47,6 +52,8 @@ export function formatShortcut(shortcut: string, mac: boolean = isMac): string {
     if (k === "enter") return "↩";
     if (k === "arrowup") return "↑";
     if (k === "arrowdown") return "↓";
+    if (k === "arrowleft") return "←";
+    if (k === "arrowright") return "→";
     return k.length === 1 ? k.toUpperCase() : k;
   };
   if (mac) {
@@ -142,7 +149,7 @@ export class CommandRegistry {
       const shortcut = this.shortcutOf(c);
       if (!shortcut) continue;
       if (inTextField && !c.global) continue;
-      if (matchShortcut(shortcut, e)) return c;
+      if (matchShortcut(shortcut, e) && (c.when?.() ?? true)) return c;
     }
     return undefined;
   }

@@ -1,6 +1,7 @@
-import { getActiveEditor } from "@/features/editor/editorRef";
+import { editorHolding } from "@/features/editor/editorRef";
 import { ALLOW_FRONT_MATTER_REMOVAL } from "@/features/editor/extensions/aml-nodes";
 import { useEditorStore } from "@/features/editor/store";
+import { parseFields, toYaml } from "./frontmatter";
 
 /** The open note's front matter, as written. Empty when it has none. */
 export function currentYaml(): string {
@@ -15,7 +16,9 @@ export function currentYaml(): string {
  * so a property is set one way and the editor's undo stack sees one kind of change.
  */
 export function applyYaml(yaml: string): void {
-  const editor = getActiveEditor();
+  // Only into an editor that holds the note the store says is open: see `editorHolding`.
+  const { path, docVersion } = useEditorStore.getState();
+  const editor = editorHolding(path, docVersion);
   if (!editor) return;
   const { state } = editor;
   const first = state.doc.firstChild;
@@ -29,4 +32,44 @@ export function applyYaml(yaml: string): void {
     tr.insert(0, type.create({ yaml }));
   }
   editor.view.dispatch(tr);
+}
+
+/** True when `path` is the note in the live editor, so its properties can be set through it. */
+export function isLoaded(path: string): boolean {
+  const { path: open, docVersion } = useEditorStore.getState();
+  return open === path && editorHolding(open, docVersion) !== null;
+}
+
+/**
+ * Sets front-matter keys of the open note through the editor — the path the Properties panel
+ * takes — so however many keys it is, it is one undo step, the ordinary save writes it, and
+ * there is no second writer racing the editor for the file. An empty value removes the key.
+ *
+ * This is how a card is edited when its Note is the one in the editor (WP-5.12): on the Desk
+ * that is the selected Note, and a write from anywhere else would change the file under the
+ * editor and be reported back to the writer as a conflict with themselves.
+ */
+export function setProperties(patch: Record<string, string | string[] | undefined>): void {
+  const fields = parseFields(currentYaml());
+  let changed = false;
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    const empty = Array.isArray(value) ? value.length === 0 : value.trim() === "";
+    const at = fields.findIndex((f) => f.key === key);
+    const next = Array.isArray(value)
+      ? { key, value, kind: "list" as const }
+      : { key, value: value.trim(), kind: "text" as const };
+    if (empty) {
+      if (at === -1) continue;
+      fields.splice(at, 1);
+    } else if (at === -1) fields.push(next);
+    else fields[at] = next;
+    changed = true;
+  }
+  if (changed) applyYaml(toYaml(fields));
+}
+
+/** One key of the open note; see `setProperties`. */
+export function setProperty(key: string, value: string | string[]): void {
+  setProperties({ [key]: value });
 }

@@ -56,4 +56,25 @@ describe("CommandRegistry", () => {
     expect(r.forEvent(evL, true)?.id).toBeUndefined();
     expect(r.forEvent(evG, true)?.id).toBe("glob");
   });
+  it("gives a key to a command only where the command says it applies", () => {
+    const r = new CommandRegistry();
+    let onDesk = false;
+    r.register(
+      // Registered first, so it is asked first — and steps aside when it does not apply.
+      { id: "desk", title: "D", shortcut: "arrowdown", when: () => onDesk, run: () => undefined },
+      { id: "plain", title: "P", shortcut: "arrowdown", run: () => undefined },
+      { id: "only", title: "O", shortcut: "mod+enter", when: () => onDesk, run: () => undefined },
+    );
+    const down = key({ key: "ArrowDown" });
+    const open = key({ key: "Enter", ctrlKey: true });
+    expect(r.forEvent(down, false)?.id).toBe("plain");
+    // Nothing else has the key, so it is nobody's and the event is left alone.
+    expect(r.forEvent(open, false)).toBeUndefined();
+    onDesk = true;
+    expect(r.forEvent(down, false)?.id).toBe("desk");
+    expect(r.forEvent(open, false)?.id).toBe("only");
+    // Where it applies is about the key: by name it runs anywhere, as from the palette.
+    onDesk = false;
+    expect(r.run("only")).toBe(true);
+  });
 });

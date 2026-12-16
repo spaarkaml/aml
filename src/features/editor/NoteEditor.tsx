@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { BoundingPrompt } from "@/features/boundings/BoundingPrompt";
@@ -7,7 +8,7 @@ import { SpellMenu } from "@/features/spell/SpellMenu";
 import { useWritingStore } from "@/features/writing/store";
 import type { PmNode } from "@/lib/markdown";
 import { EditorMenu } from "./EditorMenu";
-import { setActiveEditor, takeCaretPlace } from "./editorRef";
+import { setActiveEditor, setEditorDormant, stampEditor, takeCaretPlace } from "./editorRef";
 import { amlExtensions } from "./extensions";
 import styles from "./NoteEditor.module.css";
 import { handleDrop, handlePaste } from "./paste";
@@ -16,7 +17,13 @@ import { SlashMenu } from "./SlashMenu";
 import { useEditorStore } from "./store";
 import { TableMenu } from "./TableMenu";
 
-export function NoteEditor() {
+/**
+ * The one editor. `dormant` keeps it mounted but out of sight and out of the way: on the Desk
+ * (WP-5.12) the selected Note is loaded here so that its card and the Context panel can edit
+ * it through the editor — one writer, one undo history — while a lens has the centre. The
+ * same instance comes forward, undo history and all, when the Note is opened on the Page.
+ */
+export function NoteEditor({ dormant = false }: { dormant?: boolean }) {
   const path = useEditorStore((s) => s.path);
   const doc = useEditorStore((s) => s.doc);
   const docVersion = useEditorStore((s) => s.docVersion);
@@ -51,6 +58,12 @@ export function NoteEditor() {
   // must not be handed to Tiptap as `content` or it would reset the view while typing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: docVersion is the reload signal; doc is read only when it changes
   const initial = useMemo(() => doc, [path, docVersion]);
+  // Stamped as it is made, from the same render its content came from, so that anything
+  // editing "the open note" can tell this instance from the one a moment out of date.
+  const onBeforeCreate = useCallback(
+    ({ editor: e }: { editor: Editor }) => stampEditor(e, path, docVersion),
+    [path, docVersion],
+  );
   const editor = useEditor(
     {
       extensions,
@@ -58,6 +71,7 @@ export function NoteEditor() {
       autofocus: false,
       editorProps,
       onUpdate,
+      onBeforeCreate,
     },
     [path, docVersion],
   );
@@ -67,10 +81,18 @@ export function NoteEditor() {
     return () => setActiveEditor(null);
   }, [editor]);
 
+  useEffect(() => {
+    setEditorDormant(dormant);
+    return () => setEditorDormant(false);
+  }, [dormant]);
+
   // Focus once per editor instance, after EditorContent has mounted the view (child effects
   // run first). Focusing earlier — in `onCreate` or a layout effect, before the view is in
   // the document — left ProseMirror ignoring later mouse selections.
+  // A dormant editor never takes the focus: it is whatever is selected on the Desk that has
+  // it. It is focused when it comes forward instead, which is why `dormant` is a dependency.
   useEffect(() => {
+    if (dormant) return;
     // Do not steal focus from a text field the user is already typing in (e.g. the
     // Browser's inline rename that opens together with a new note).
     const el = document.activeElement;
@@ -79,7 +101,7 @@ export function NoteEditor() {
     if (!editor) return;
     const place = takeCaretPlace();
     editor.commands.focus(place, { scrollIntoView: place === "end" });
-  }, [editor]);
+  }, [editor, dormant]);
 
   if (!path) return null;
 
@@ -89,6 +111,7 @@ export function NoteEditor() {
       // The Typewriter scroller finds its container by this marker.
       data-scroll="editor"
       data-testid="note-editor"
+      hidden={dormant}
     >
       <BoundingPrompt />
       {conflict ? (

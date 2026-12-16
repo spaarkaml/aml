@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/app/icons";
 import { useEditorStore } from "@/features/editor/store";
-import { closeScreens } from "@/features/navigation/screens";
 import { baseName, noteTitle, parentDir } from "@/lib/paths";
 import { useTabsStore } from "./store";
 import styles from "./TabStrip.module.css";
@@ -52,12 +51,9 @@ export function TabStrip() {
             className={isActive ? styles.tabActive : styles.tab}
             title={path}
             data-path={path}
-            onClick={() => {
-              // The tab you are already on is still a way to its note: whatever screen
-              // is in front of it steps aside.
-              if (isActive) closeScreens();
-              activate(path);
-            }}
+            // The tab you are already on is still a way to its note: going to it counts,
+            // and whatever is in front of it steps aside (`navigation/screens`).
+            onClick={() => activate(path)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") activate(path);
             }}

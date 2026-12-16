@@ -77,6 +77,12 @@
   text-align: left;
 }
 
+/* A selected Thread is its whole lane. Before the drop mark, which is the louder news. */
+.lane[data-lane-selected] .laneHead,
+.lane[data-lane-selected] .cell {
+  background: color-mix(in srgb, var(--aml-primary) 10%, var(--aml-bg));
+}
+
 .lane[data-over] .laneHead,
 .lane[data-over] .cell {
   background: var(--aml-highlight);
@@ -176,6 +182,15 @@
 
 .card[data-out] {
   opacity: 0.55;
+}
+
+/* Selected (WP-5.12): the ring every lens uses, with the lane's own stripe kept inside it. A
+   document on two threads is ringed in both lanes, because it is one document. */
+.card[data-selected] {
+  box-shadow:
+    0 0 0 2px var(--aml-primary),
+    inset 3px 0 0 0 var(--lane-tint, var(--aml-muted)),
+    var(--aml-shadow-2);
 }
 
 .cardOpen {

@@ -1,7 +1,10 @@
 import { current, type ModeSetting, useAppearanceStore } from "@/features/appearance/store";
 import { usePaletteStore } from "@/features/commands/paletteStore";
 import { commandRegistry, formatShortcut } from "@/features/commands/registry";
+import { LensControl } from "@/features/desk/LensControl";
+import { useDeskShown } from "@/features/desk/shown";
 import { useLayoutStore } from "@/features/layout/store";
+import { showProject, toggleDesk } from "@/features/navigation/screens";
 import { useProjectStore } from "@/features/project/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { TabStrip } from "@/features/tabs/TabStrip";
@@ -16,7 +19,7 @@ const MODE_LABEL = { system: "Auto", paper: "Paper", ink: "Ink" } as const;
 
 export function TopBar() {
   const layout = useLayoutStore((s) => s.layout);
-  const toggleLayout = useLayoutStore((s) => s.toggleLayout);
+  const desk = useDeskShown();
   const togglePanel = useLayoutStore((s) => s.togglePanel);
   const left = useLayoutStore((s) => s.left);
   const right = useLayoutStore((s) => s.right);
@@ -25,7 +28,6 @@ export function TopBar() {
   const openPalette = usePaletteStore((s) => s.setOpen);
   const openSettings = useSettingsStore((s) => s.setOpen);
   const project = useProjectStore((s) => s.project);
-  const showProject = useProjectStore((s) => s.show);
   const { maximized, fullscreen } = useWindowState(TITLE_BAR);
 
   return (
@@ -54,15 +56,16 @@ export function TopBar() {
         <button
           type="button"
           className={styles.projectTab}
-          onClick={() => showProject("dashboard")}
-          title={`${project.title} — Project dashboard`}
+          onClick={() => void showProject()}
+          title={`${project.title} — the Project on the Desk: its goal, its words and its threads`}
           data-testid="project-tab"
         >
           <Icon name="book" size={13} />
           <span className={styles.projectName}>{project.title}</span>
         </button>
       ) : null}
-      <TabStrip />
+      {/* Which of these am I looking at: the open notes on the Page, the lenses on the Desk. */}
+      {desk ? <LensControl /> : <TabStrip />}
       <div className={styles.actions}>
         <button
           type="button"
@@ -75,8 +78,9 @@ export function TopBar() {
         <button
           type="button"
           className={styles.iconButton}
-          onClick={toggleLayout}
-          title={`Layout (${formatShortcut(commandRegistry.shortcutOf("layout.toggle") ?? SHORTCUTS.layout)})`}
+          onClick={() => void toggleDesk()}
+          aria-label={`Layout: ${layout === "desk" ? "Desk" : "Page"}`}
+          title={`Desk ⇄ Page (${formatShortcut(commandRegistry.shortcutOf("layout.toggle") ?? SHORTCUTS.layout)})`}
           data-testid="layout-toggle"
         >
           {layout === "desk" ? "Desk" : "Page"}
