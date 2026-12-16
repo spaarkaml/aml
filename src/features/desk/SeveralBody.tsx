@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { valuesUsed } from "@/features/context/projectContext";
 import { useProjectStore } from "@/features/project/store";
 import { tidyThreads } from "@/features/project/threads";
+import { useTypesStore } from "@/features/types/store";
 import type { BinderItem, Project } from "@/ipc";
 import { MIXED, type Shared, severalOf } from "./bodies";
 import styles from "./bodies.module.css";
@@ -12,7 +13,7 @@ import { useDeskStore } from "./store";
  * The Context panel for several things selected (WP-5.12): what they are, and the things
  * that can be said of — and set on — all of them at once.
  *
- * Status, Label and Threads are a card's, so they are about the *documents* in the
+ * Status, Type and Threads are a card's, so they are about the *documents* in the
  * selection; a Thread or a part selected alongside is listed and left alone. A field whose
  * documents differ says Mixed and holds nothing: typing in it sets them all, leaving it
  * alone changes none.
@@ -24,10 +25,10 @@ export function SeveralBody({ project, refs }: { project: Project; refs: Ref[] }
   const documents = several.documents;
   const some = documents.length > 0;
 
-  const setAll = async (patch: { status?: string; label?: string }) => {
+  const setAll = async (key: "status" | "type", value: string) => {
     // One after another: each write answers with the whole Project, and two answers arriving
     // out of order would show the older.
-    for (const d of documents) await useProjectStore.getState().card(d.path, patch);
+    for (const d of documents) await useProjectStore.getState().cell(d.path, key, value);
   };
 
   const setThread = async (thread: string, on: boolean) => {
@@ -79,15 +80,9 @@ export function SeveralBody({ project, refs }: { project: Project; refs: Ref[] }
               shared={several.status}
               options={valuesUsed(project, "status")}
               testId="several-status"
-              onSet={(status) => void setAll({ status })}
+              onSet={(status) => void setAll("status", status)}
             />
-            <SharedField
-              label="Label"
-              shared={several.label}
-              options={valuesUsed(project, "label")}
-              testId="several-label"
-              onSet={(label) => void setAll({ label })}
-            />
+            <SharedType shared={several.type} onSet={(type) => void setAll("type", type)} />
           </div>
         </section>
       ) : null}
@@ -189,6 +184,38 @@ function SharedField({
           <option key={o} value={o} />
         ))}
       </datalist>
+    </label>
+  );
+}
+
+/**
+ * The Type of several documents: theirs if they agree, Mixed if not. A choice, so Mixed is a
+ * disabled first option that nothing can pick — leaving it alone changes none of them.
+ */
+function SharedType({ shared, onSet }: { shared: Shared; onSet: (type: string) => void }) {
+  const types = useTypesStore((s) => s.list);
+  return (
+    <label className={styles.field}>
+      <span className={styles.label}>Type</span>
+      <select
+        className={styles.input}
+        value={shared.mixed ? MIXED : shared.value}
+        data-mixed={shared.mixed ? "" : undefined}
+        data-testid="several-type"
+        onChange={(e) => onSet(e.target.value)}
+      >
+        {shared.mixed ? (
+          <option value={MIXED} disabled>
+            {MIXED}
+          </option>
+        ) : null}
+        <option value="">No type</option>
+        {types.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
     </label>
   );
 }

@@ -9,6 +9,7 @@ import { useProjectStore } from "@/features/project/store";
 import { currentYaml, setProperty } from "@/features/properties/edit";
 import { parseFields } from "@/features/properties/frontmatter";
 import { useTabsStore } from "@/features/tabs/store";
+import { useTypesStore } from "@/features/types/store";
 import { type AppearanceRow, commands, type Project } from "@/ipc";
 import styles from "./ProjectSection.module.css";
 import { documentsNaming, isBibleNote, namedIn, positionOf, valuesUsed } from "./projectContext";
@@ -79,10 +80,10 @@ function useProperty(key: string): { text: string; list: string[] } {
  * goes by way of the Project's store, which takes that same path and also shows the change
  * on the card, the lane and the Binder's row at once rather than when the index hears of it.
  */
-function setCard(path: string, key: "synopsis" | "status" | "label", value: string): void {
+function setCard(path: string, key: "synopsis" | "status" | "type", value: string): void {
   const project = useProjectStore.getState();
   if (project.current && path.startsWith(`${project.current}/`)) {
-    void project.card(path, { [key]: value });
+    void project.cell(path, key, value);
   } else setProperty(key, value);
 }
 
@@ -94,6 +95,39 @@ function setThreads(path: string, threads: string[]): void {
   } else setProperty("threads", threads);
 }
 
+/**
+ * The open note's Type: a choice among the Types the Folio has, written as `type:` exactly as
+ * the Properties panel's picker writes it. A note with none shows none — it is the ordinary
+ * case, and no Type is guessed for it.
+ */
+function TypeField({ path }: { path: string }) {
+  const { text } = useProperty("type");
+  const types = useTypesStore((s) => s.list);
+  const known = useTypesStore((s) => s.find)(text);
+  return (
+    <div className={styles.field}>
+      <label className={styles.label} htmlFor="project-context-type">
+        Type
+      </label>
+      <select
+        id="project-context-type"
+        className={styles.input}
+        value={known?.id ?? text}
+        data-testid="project-context-type"
+        onChange={(e) => setCard(path, "type", e.target.value)}
+      >
+        <option value="">No type</option>
+        {text && !known ? <option value={text}>{text}</option> : null}
+        {types.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /** A field that commits when you leave it, so every keystroke is not a write to the note. */
 function Field({
   path,
@@ -103,7 +137,7 @@ function Field({
   multiline,
 }: {
   path: string;
-  name: "synopsis" | "status" | "label";
+  name: "synopsis" | "status";
   label: string;
   options?: string[];
   multiline?: boolean;
@@ -272,13 +306,7 @@ export function ProjectSection({ project, appearances, desk }: NoteProject & { d
           label="Status"
           options={valuesUsed(project, "status")}
         />
-        <Field
-          key={`${path}:label`}
-          path={path}
-          name="label"
-          label="Label"
-          options={valuesUsed(project, "label")}
-        />
+        <TypeField key={`${path}:type`} path={path} />
       </div>
 
       {project.threads.length > 0 ? (

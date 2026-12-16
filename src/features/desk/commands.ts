@@ -3,7 +3,7 @@ import { openSelected } from "@/features/navigation/screens";
 import { useProjectStore } from "@/features/project/store";
 import { lensesFor, lensFor } from "./lenses";
 import type { Direction } from "./moves";
-import { moveSelection } from "./pick";
+import { moveSelection, selectEverything } from "./pick";
 import { deskShown } from "./shown";
 import { useDeskStore } from "./store";
 
@@ -40,6 +40,12 @@ export function goToLens(n: number): boolean {
   return true;
 }
 
+/** ⌥-arrow: the shown lens moves the selected thing, if it has a way to. */
+function shiftSelection(direction: Direction): boolean {
+  const project = useProjectStore.getState().project;
+  return lensFor(project, useDeskStore.getState().lens)?.shift?.(direction) ?? false;
+}
+
 /** The next or the previous lens, going round (⌥⌘→ and ⌥⌘← on the Desk). */
 export function cycleLens(offset: number): boolean {
   if (!deskShown()) return false;
@@ -74,6 +80,26 @@ export const DESK_COMMANDS: Command[] = [
       run: () => void moveSelection(direction, true),
     },
   ]),
+  ...ARROWS.map(
+    ({ direction, key, label }): Command => ({
+      id: `desk.shift.${direction}`,
+      title: `Desk: Move It ${label}`,
+      group: "Desk",
+      shortcut: `alt+${key}`,
+      hidden: true,
+      when: atLens,
+      run: () => void shiftSelection(direction),
+    }),
+  ),
+  {
+    id: "desk.selectAll",
+    title: "Desk: Select Everything in the Lens",
+    group: "Desk",
+    shortcut: "mod+a",
+    hidden: true,
+    when: atLens,
+    run: () => void selectEverything(),
+  },
   {
     id: "desk.open",
     title: "Desk: Open on the Page",

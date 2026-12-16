@@ -42,9 +42,15 @@ describe("the keys another section of the Context panel edits", () => {
     expect(shownElsewhere(none, "Book/one.md", { project: book })).toEqual([
       "synopsis",
       "status",
-      "label",
       "target_words",
     ]);
+  });
+
+  // Label is retired (WP-5.12): no section edits it, so Properties must show it, or a note
+  // that has one would hold a key nobody could see.
+  it("does not own a label, so a note that has one shows it in Properties", () => {
+    const labelled = parseFields("label: Scene\nstatus: draft");
+    expect(shownElsewhere(labelled, "Book/one.md", { project: book })).not.toContain("label");
   });
 
   it("adds threads only when the Project has threads to offer", () => {

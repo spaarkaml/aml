@@ -439,14 +439,16 @@ test("a card can be dropped into a part that has no cards", async ({ page }) => 
   expect(Object.keys(await mockNotes(page))).toContain("The Salt Road/part three/03 Salt.md");
 });
 
-test("a label offers the ones the Project already uses", async ({ page }) => {
+// WP-5.12: Label is retired from the card, and a Type is chosen where it used to be typed.
+test("a card offers the Folio's Types, not a free-text label, and a status offers the ones in use", async ({
+  page,
+}) => {
   await openProject(page);
   await page.getByTestId("project-tab-corkboard").click();
-  const label = page.getByTestId("label-part one/02 The road.md");
-  const list = await label.getAttribute("list");
-  expect(list).toBeTruthy();
-  await expect(page.locator(`[id="${list}"] option`)).toHaveCount(1);
-  await expect(page.locator(`[id="${list}"] option`)).toHaveAttribute("value", "Scene");
+  await expect(page.getByTestId("label-part one/02 The road.md")).toHaveCount(0);
+  const type = page.getByTestId("type-part one/02 The road.md");
+  await expect(type).toHaveValue("");
+  await expect(type.locator("option").first()).toHaveText("No type");
   const statuses = await page.getByTestId("status-part one/02 The road.md").getAttribute("list");
   expect(
     await page

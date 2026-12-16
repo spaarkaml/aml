@@ -5,6 +5,7 @@ import { onlyNote, renamed, threadRenamed } from "@/features/desk/selection";
 import { useDeskStore } from "@/features/desk/store";
 import { fileNameFor } from "@/features/editor/autoTitle";
 import { useEditorStore } from "@/features/editor/store";
+import { describeFolioError } from "@/features/folio/errors";
 import { findNode, freeName, renameFollowers, useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
 import { isLoaded, setProperties } from "@/features/properties/edit";
@@ -22,7 +23,7 @@ import {
   type TemplateInfo,
 } from "@/ipc";
 import { joinPath, noteTitle, parentDir } from "@/lib/paths";
-import { type DropPlan, dropPlan, nestPlan, orderWith, renamePlan } from "./project";
+import { type DropPlan, dropPlan, nestPlan, orderWith, renamePlan, shiftOrder } from "./project";
 
 /**
  * Where entering a Project leaves you. `desk` is the ordinary answer — a Project is entered
@@ -31,8 +32,11 @@ import { type DropPlan, dropPlan, nestPlan, orderWith, renamePlan } from "./proj
  * own Project being found on the way to its card.
  */
 export type EnterWhere = "desk" | "stay";
-/** What the Corkboard tints its cards by. */
-export type ColourBy = "label" | "status" | "none";
+/**
+ * What the Corkboard tints its cards by. Type is the colour a Type already has everywhere
+ * else; Label, which this was once offered as, is retired (WP-5.12) and no longer a choice.
+ */
+export type ColourBy = "type" | "status" | "none";
 
 interface ProjectState {
   /** Every Project in the Folio, for the Overview and the Browser. */
@@ -68,6 +72,17 @@ interface ProjectState {
     note: string,
     patch: { synopsis?: string; label?: string; status?: string },
   ) => Promise<void>;
+  /**
+   * Sets one front-matter key of a document: the editor's way when it is the Note in the
+   * editor, Rust's when it is not — the same rule `card` follows, for a key of any name. A
+   * Type is chosen, not typed: pass the Type's id.
+   */
+  cell: (note: string, key: string, value: string) => Promise<void>;
+  /**
+   * Moves these documents one place earlier or later in the Binder, inside their part. The
+   * Binder's order is the one order there is, so every lens follows at once.
+   */
+  shift: (notes: string[], offset: -1 | 1) => Promise<void>;
   /** Sets the order of the plot threads' lanes: every lane, top to bottom. */
   setThreads: (threads: string[]) => Promise<void>;
   /** Puts one document on exactly these threads, in its own front matter. */
@@ -235,6 +250,41 @@ export const useProjectStore = create<ProjectState>()(
         if (r.status === "ok") set({ project: r.data });
       },
 
+      cell: async (note, key, value) => {
+        const { current } = get();
+        if (!current) return;
+        // The card's three have a writer of their own, which keeps a synopsis's line breaks.
+        if (key === "synopsis" || key === "status" || key === "label") {
+          return get().card(note, { [key]: value });
+        }
+        const type = key === "type" ? { noteType: value.trim().toLowerCase() } : {};
+        if (await throughEditor(note)) {
+          setProperties({ [key]: value });
+          patchRow(note, type);
+          await useEditorStore.getState().saveNow();
+          return;
+        }
+        await saveIfOpen(note);
+        const r = await commands.viewCellWrite(note, key, value);
+        if (r.status === "error") {
+          set({ error: describeFolioError(r.error) });
+          return;
+        }
+        patchRow(note, type);
+      },
+
+      shift: async (notes, offset) => {
+        const { current, project } = get();
+        if (!current || !project) return;
+        const rels = notes
+          .filter((n) => n.startsWith(`${current}/`))
+          .map((n) => n.slice(current.length + 1));
+        const order = shiftOrder(project, rels, offset);
+        if (!order) return;
+        const r = await commands.projectOrder(current, order);
+        if (r.status === "ok") set({ project: r.data });
+      },
+
       setThreads: async (threads) => {
         const { current } = get();
         if (!current) return;
@@ -375,11 +425,23 @@ export const useProjectStore = create<ProjectState>()(
     }),
     {
       name: "aml.project",
-      version: 1,
+      version: 2,
       partialize: (s) => ({ byFolio: s.byFolio, colourBy: s.colourBy }),
+      migrate: migrateProject,
     },
   ),
 );
+
+/**
+ * A device that coloured its cards by Label (version 1) now colours them by Type: Label is
+ * retired, and Type is the colour a note already has everywhere else (WP-5.12). Nothing in
+ * any Folio is touched by this; it is one word kept on this device.
+ */
+export function migrateProject(persisted: unknown, version: number): unknown {
+  const state = (persisted ?? {}) as { colourBy?: string };
+  if (version < 2 && state.colourBy === "label") return { ...state, colourBy: "type" };
+  return persisted;
+}
 
 /**
  * Bible notes made in this run that the index may not have reported yet, by path. Kept out

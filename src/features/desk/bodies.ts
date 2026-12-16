@@ -159,7 +159,7 @@ export interface Several {
   documents: BinderItem[];
   words: number;
   status: Shared;
-  label: Shared;
+  type: Shared;
   /** Each of the Project's Threads: are all of the documents on it, some, or none. */
   threads: Array<{ name: string; on: "all" | "some" | "none" }>;
 }
@@ -191,7 +191,7 @@ export function severalOf(project: Project | null, selection: Ref[]): Several {
     documents,
     words: documents.reduce((n, d) => n + d.words, 0),
     status: shared(documents.map((d) => d.status)),
-    label: shared(documents.map((d) => d.label)),
+    type: shared(documents.map((d) => d.noteType)),
     threads: (project?.threads ?? []).map((name) => {
       const on = documents.filter((d) => d.threads.includes(name)).length;
       return {

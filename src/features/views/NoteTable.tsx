@@ -31,6 +31,8 @@ interface Props<R extends TableRow> {
   onSetCell: (row: R, key: string, value: string) => void;
   /** Whether a cell can be typed into. Default: a front-matter key holding at most one value. */
   canEdit?: (key: string, values: string[], row: R) => boolean;
+  /** A column's heading. Default: `columnLabel`, which is what a View calls them. */
+  labelOf?: (key: string) => string;
   /** What a cell reads as. Default: `cellText`. */
   format?: (key: string, values: string[], row: R) => string;
   /**
@@ -62,6 +64,7 @@ export function NoteTable<R extends TableRow>({
   onRemoveColumn,
   onOpen,
   onSetCell,
+  labelOf = columnLabel,
   canEdit = (key, values) => isEditable(key, values),
   format = (key, values) => cellText(key, values),
   renderCell,
@@ -85,7 +88,7 @@ export function NoteTable<R extends TableRow>({
       data-sorted={sort.key === key ? (sort.descending ? "descending" : "ascending") : undefined}
       data-testid={`${prefix}-sort-${key}`}
     >
-      {columnLabel(key)}
+      {labelOf(key)}
       {sort.key === key ? (
         <span className={sort.descending ? styles.arrowDown : styles.arrowUp} aria-hidden="true" />
       ) : null}
@@ -114,7 +117,7 @@ export function NoteTable<R extends TableRow>({
                       type="button"
                       className={styles.removeColumn}
                       onClick={() => onRemoveColumn(key)}
-                      aria-label={`Remove the ${columnLabel(key)} column`}
+                      aria-label={`Remove the ${labelOf(key)} column`}
                       data-testid={`${prefix}-remove-${key}`}
                     >
                       <Icon name="close" size={11} />
@@ -182,7 +185,7 @@ export function NoteTable<R extends TableRow>({
                           defaultValue={values[0] ?? ""}
                           // biome-ignore lint/a11y/noAutofocus: the field replaces the cell that was clicked
                           autoFocus
-                          aria-label={`${columnLabel(key)} of ${row.title}`}
+                          aria-label={`${labelOf(key)} of ${row.title}`}
                           onBlur={(e) => {
                             setEditing(null);
                             const value = e.target.value.trim();
@@ -231,7 +234,9 @@ export function NoteTable<R extends TableRow>({
               {columns.map((key, i) => (
                 <td key={key} data-numeric={isNumeric(key) ? "" : undefined}>
                   {i === wordsAt ? (
-                    <span data-testid={`${prefix}-total`}>{totalWords.toLocaleString("en-AU")}</span>
+                    <span data-testid={`${prefix}-total`}>
+                      {totalWords.toLocaleString("en-AU")}
+                    </span>
                   ) : null}
                 </td>
               ))}

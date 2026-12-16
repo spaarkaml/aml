@@ -997,6 +997,8 @@ function mockBinder(project: string) {
         synopsis: mockFm(text, "synopsis"),
         label: mockFm(text, "label"),
         status: mockFm(text, "status"),
+        // Held lower-cased, as the index keeps a Type.
+        noteType: c.kind === "note" ? mockFm(text, "type").toLowerCase() : "",
         threads: c.kind === "note" ? mockTidyThreads(mockFmList(text, "threads")) : [],
       });
       if (c.kind === "folder") walk(c.children, depth + 1, !include);

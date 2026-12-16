@@ -1,7 +1,7 @@
 import { editorHolding } from "@/features/editor/editorRef";
 import { ALLOW_FRONT_MATTER_REMOVAL } from "@/features/editor/extensions/aml-nodes";
 import { useEditorStore } from "@/features/editor/store";
-import { parseFields, toYaml } from "./frontmatter";
+import { coerce, parseFields, toYaml } from "./frontmatter";
 
 /** The open note's front matter, as written. Empty when it has none. */
 export function currentYaml(): string {
@@ -56,9 +56,14 @@ export function setProperties(patch: Record<string, string | string[] | undefine
     if (value === undefined) continue;
     const empty = Array.isArray(value) ? value.length === 0 : value.trim() === "";
     const at = fields.findIndex((f) => f.key === key);
+    // A plain number typed into a cell is a number in the file, as it is when Rust writes it
+    // (`target_words: 2000`, not `target_words: "2000"`), so Goals and a sort both read it.
+    const plain = Array.isArray(value) ? null : coerce("text", value);
     const next = Array.isArray(value)
       ? { key, value, kind: "list" as const }
-      : { key, value: value.trim(), kind: "text" as const };
+      : typeof plain === "number"
+        ? { key, value: plain, kind: "number" as const }
+        : { key, value: value.trim(), kind: "text" as const };
     if (empty) {
       if (at === -1) continue;
       fields.splice(at, 1);

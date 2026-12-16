@@ -3,8 +3,12 @@ import { DEADLINE_KEY, noteGoal, TARGET_KEY } from "@/features/goals/goals";
 import type { Project } from "@/ipc";
 import type { Field } from "./frontmatter";
 
-/** The card of a document in a Project, which the Context panel's Project section edits. */
-const CARD_KEYS = ["synopsis", "status", "label"] as const;
+/**
+ * The card of a document in a Project, which the Context panel's Project section edits.
+ * `label` is not among them any more (WP-5.12): no section edits it, so a note that has one
+ * shows it in Properties like any other key, where it can be read, changed or removed.
+ */
+const CARD_KEYS = ["synopsis", "status"] as const;
 const THREADS_KEY = "threads";
 
 /**

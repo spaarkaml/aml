@@ -46,10 +46,25 @@ const book = (over: Partial<Project> = {}): Project => ({
   deadline: null,
   binder: [
     part("one"),
-    doc("one/01 Arrival", 2000, { status: "revised", label: "Scene", threads: ["Main"] }),
-    doc("one/02 The road", 1000, { status: "drafting", label: "Scene", threads: ["Main", "Debt"] }),
+    doc("one/01 Arrival", 2000, {
+      status: "revised",
+      label: "Scene",
+      noteType: "scene",
+      threads: ["Main"],
+    }),
+    doc("one/02 The road", 1000, {
+      status: "drafting",
+      label: "Scene",
+      noteType: "scene",
+      threads: ["Main", "Debt"],
+    }),
     part("two"),
-    doc("two/03 Salt", 500, { status: "drafting", label: "Reveal", threads: [] }),
+    doc("two/03 Salt", 500, {
+      status: "drafting",
+      label: "Reveal",
+      noteType: "reveal",
+      threads: [],
+    }),
     part("three"),
     doc("three/04 Harbour", 1500, { status: "", label: "", threads: ["Debt"], include: false }),
     doc("05 Epilogue", 100, { depth: 0 }),
@@ -168,7 +183,7 @@ describe("several things at once", () => {
     expect(MIXED).toBe("Mixed");
   });
 
-  it("folds the documents' status, label, words and threads", () => {
+  it("folds the documents' status, Type, words and threads", () => {
     const several = severalOf(book(), [n("one/01 Arrival"), n("one/02 The road")]);
     expect(several.rows.map((r) => [r.title, r.detail])).toEqual([
       ["01 Arrival", "2,000 words"],
@@ -176,7 +191,9 @@ describe("several things at once", () => {
     ]);
     expect(several.words).toBe(3000);
     expect(several.status).toEqual({ value: "", mixed: true });
-    expect(several.label).toEqual({ value: "Scene", mixed: false });
+    // Type, not Label: Label is retired (WP-5.12), and what a document's `label:` says is
+    // nothing the panel reads or sets any more.
+    expect(several.type).toEqual({ value: "scene", mixed: false });
     expect(several.threads).toEqual([
       { name: "Main", on: "all" },
       { name: "Debt", on: "some" },
@@ -196,7 +213,7 @@ describe("several things at once", () => {
       ["part", "three", "Part"],
       ["note", "Mara", "Story bible"],
     ]);
-    // Status, label and threads are a card's: only the one document has a card.
+    // Status, Type and threads are a card's: only the one document has a card.
     expect(several.documents.map((d) => d.name)).toEqual(["03 Salt"]);
     expect(several.status).toEqual({ value: "drafting", mixed: false });
     expect(several.threads.map((t) => t.on)).toEqual(["none", "none"]);

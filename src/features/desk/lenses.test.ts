@@ -6,6 +6,10 @@ vi.mock("@/features/project/Corkboard", () => ({ Corkboard: () => null }));
 vi.mock("@/features/project/ThreadsScreen", () => ({ ThreadsScreen: () => null }));
 vi.mock("@/features/project/AppearancesScreen", () => ({ AppearancesScreen: () => null }));
 vi.mock("@/features/project/ColourBy", () => ({ ColourBy: () => null }));
+vi.mock("@/features/project/Outliner", () => ({
+  Outliner: () => null,
+  OutlinerControls: () => null,
+}));
 
 import { LENSES, lensesFor, lensFor } from "./lenses";
 
@@ -27,11 +31,16 @@ describe("the Desk's lenses", () => {
   });
 
   it("offers Appearances only to a Project with a story bible", () => {
-    expect(lensesFor(project(null)).map((lens) => lens.id)).toEqual(["corkboard", "threads"]);
+    expect(lensesFor(project(null)).map((lens) => lens.id)).toEqual([
+      "corkboard",
+      "threads",
+      "outliner",
+    ]);
     expect(lensesFor(project("Book/bible")).map((lens) => lens.id)).toEqual([
       "corkboard",
       "threads",
       "appearances",
+      "outliner",
     ]);
   });
 

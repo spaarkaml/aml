@@ -1,0 +1,72 @@
+/* The Outliner lens (WP-5.12): the shared table, on the Desk's own ground. The table's look
+   is NoteTable's; only what is the Outliner's own is here. */
+.outliner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-3);
+}
+
+.empty {
+  margin: var(--aml-space-6) 0 0;
+  font-size: var(--aml-size-md);
+  color: var(--aml-text-3);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  min-width: 0;
+}
+
+.add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-highlight);
+  color: var(--aml-text-2);
+  cursor: default;
+}
+
+.add:hover:not(:disabled) {
+  color: var(--aml-text);
+}
+
+.add:disabled {
+  opacity: 0.5;
+}
+
+.sorted {
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+}
+
+/* A Type's choice and the compile tick sit in their cell as plain controls. */
+.type {
+  min-width: 0;
+  height: var(--aml-row-sm);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  padding: 0 var(--aml-space-1);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text);
+  box-shadow: inset 3px 0 0 var(--type, transparent);
+}
+
+.type:hover,
+.type:focus-visible {
+  background: var(--aml-highlight);
+}
+
+.tick {
+  accent-color: var(--aml-primary);
+}

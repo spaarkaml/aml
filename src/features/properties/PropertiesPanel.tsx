@@ -135,7 +135,7 @@ export function PropertiesPanel({
 }: {
   /**
    * The keys something else on screen is already editing for this note (WP-5.13): the Context
-   * panel's Project section has the synopsis, the status and the label, and Goals has the
+   * panel's Project section has the synopsis and the status, and Goals has the
    * target. They are left out of the list so a property is edited in one place; the YAML view
    * still shows the front matter whole.
    */
