@@ -5,7 +5,7 @@ import { fileNameFor } from "@/features/editor/autoTitle";
 import { useEditorStore } from "@/features/editor/store";
 import { findNode, freeName, renameFollowers, useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
-import { useTemplatesStore } from "@/features/templates/store";
+import { templateHomes, useTemplatesStore } from "@/features/templates/store";
 import { useTypesStore } from "@/features/types/store";
 import { useViewsStore } from "@/features/views/store";
 import {
@@ -14,6 +14,7 @@ import {
   commands,
   type Project,
   type ProjectInfo,
+  type TemplateInfo,
 } from "@/ipc";
 import { joinPath, noteTitle, parentDir } from "@/lib/paths";
 import { type DropPlan, dropPlan, nestPlan, orderWith, renamePlan } from "./project";
@@ -196,6 +197,9 @@ export const useProjectStore = create<ProjectState>()(
       card: async (note, patch) => {
         const { current } = get();
         if (!current) return;
+        // As for a thread or a View's cell: typing not yet on disk goes there first, or the
+        // editor's next save and this write are two versions of one note (WP-5.13).
+        await saveIfOpen(note);
         const r = await commands.projectCardWrite(
           current,
           note,
@@ -416,6 +420,32 @@ async function followRename(from: string, to: string): Promise<(() => Promise<vo
   };
 }
 renameFollowers.push(followRename);
+
+/** The Types a story bible starts with, each with a Template it seeded (`bible.rs`). */
+const BIBLE_TYPES = ["character", "place", "faction", "item"];
+
+/**
+ * Where *New Character Note* puts its note (WP-5.13): in the story bible of the Project you
+ * are in, or of the Project the open note belongs to — `bible/character/`, the folder
+ * Appearances' own *+ Character* uses. Made beside the open note, as every other Template's
+ * note is, a character landed in the manuscript: in the Binder and the word count, and in
+ * neither Appearances nor the Cast, which read only the bible.
+ */
+async function bibleHome(template: TemplateInfo): Promise<string | null> {
+  const type = (template.noteType ?? template.name).toLowerCase();
+  if (!BIBLE_TYPES.includes(type)) return null;
+  const { current, project, list } = useProjectStore.getState();
+  const owner = projectOf(list, useEditorStore.getState().path)?.path ?? null;
+  for (const path of new Set([current, owner])) {
+    if (!path) continue;
+    const loaded = project?.path === path ? project : null;
+    const read = loaded ? null : await commands.projectRead(path);
+    const bible = loaded ? loaded.bible : read?.status === "ok" ? read.data.bible : null;
+    if (bible) return `${bible}/${type}`;
+  }
+  return null;
+}
+templateHomes.push(bibleHome);
 
 /**
  * Carries out a drop: the file move first, because a rename that failed must not leave an

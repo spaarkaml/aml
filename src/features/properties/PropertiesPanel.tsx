@@ -23,12 +23,23 @@ import styles from "./PropertiesPanel.module.css";
  * knows, so the value is one you can search for rather than one you have to remember how to
  * spell, and a row of the properties this type's template declares but this note is missing.
  */
-function TypeRow({ fields, update }: { fields: Field[]; update: (next: Field[]) => void }) {
+function TypeRow({
+  fields,
+  hidden,
+  update,
+}: {
+  fields: Field[];
+  /** Keys with an editor of their own elsewhere: not offered here either. */
+  hidden: ReadonlySet<string>;
+  update: (next: Field[]) => void;
+}) {
   const list = useTypesStore((s) => s.list);
   const find = useTypesStore((s) => s.find);
   const raw = fields.find((f) => f.key === "type")?.value;
   const current = find(typeof raw === "string" ? raw : null);
-  const missing = (current?.fields ?? []).filter((k) => !fields.some((f) => f.key === k));
+  const missing = (current?.fields ?? []).filter(
+    (k) => !hidden.has(k) && !fields.some((f) => f.key === k),
+  );
 
   return (
     <section className={styles.type} data-testid="type-row">
@@ -75,7 +86,61 @@ function TypeRow({ fields, update }: { fields: Field[]; update: (next: Field[]) 
   );
 }
 
-export function PropertiesPanel() {
+/**
+ * A text box that shows the note's value until you type in it (WP-5.13). It is not given a
+ * value once and left with it: a property changed anywhere else — another section of the
+ * Context panel, a card, undo — is what it shows from then on, and leaving a box you did not
+ * type in writes nothing. It used to hold the text it was first drawn with, so clicking into
+ * a field and out again could put back a value that had since been changed elsewhere.
+ */
+function useDraft(shown: string, commit: (text: string) => void) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return {
+    value: draft ?? shown,
+    onChange: (e: { target: { value: string } }) => setDraft(e.target.value),
+    onBlur: () => {
+      if (draft !== null && draft !== shown) commit(draft);
+      setDraft(null);
+    },
+  };
+}
+
+function ValueInput({ field, onCommit }: { field: Field; onCommit: (value: unknown) => void }) {
+  const draft = useDraft(display(field), (text) => {
+    const v = coerce(field.kind, text);
+    if (display({ ...field, value: v }) !== display(field)) onCommit(v);
+  });
+  return (
+    <input
+      className={styles.input}
+      aria-label={field.key}
+      {...draft}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+      }}
+    />
+  );
+}
+
+function RawYaml({ yaml }: { yaml: string }) {
+  const draft = useDraft(yaml, (text) => {
+    const next = text.replace(/\n+$/, "");
+    if (next !== yaml) applyYaml(next);
+  });
+  return <textarea className={styles.raw} aria-label="Front matter YAML" {...draft} />;
+}
+
+export function PropertiesPanel({
+  owned,
+}: {
+  /**
+   * The keys something else on screen is already editing for this note (WP-5.13): the Context
+   * panel's Project section has the synopsis, the status and the label, and Goals has the
+   * target. They are left out of the list so a property is edited in one place; the YAML view
+   * still shows the front matter whole.
+   */
+  owned?: (fields: Field[], path: string) => readonly string[];
+} = {}) {
   const path = useEditorStore((s) => s.path);
   // Re-render on every document change so the fields stay current.
   useEditorStore((s) => s.doc);
@@ -86,23 +151,20 @@ export function PropertiesPanel() {
   const yaml = currentYaml();
   const fields = parseFields(yaml);
   const update = (next: Field[]) => applyYaml(toYaml(next));
+  // `type` is a field like any other and the YAML view shows it, but the picker above is a
+  // better editor for it than a text box, so it is not listed twice. The same goes for a
+  // key another section owns.
+  const hidden = new Set(["type", ...(owned?.(fields, path) ?? [])]);
 
   return (
     <div className={styles.panel} data-testid="properties-panel">
-      {rawMode ? null : <TypeRow fields={fields} update={update} />}
+      {rawMode ? null : <TypeRow fields={fields} hidden={hidden} update={update} />}
       {rawMode ? (
-        <textarea
-          className={styles.raw}
-          defaultValue={yaml}
-          aria-label="Front matter YAML"
-          onBlur={(e) => applyYaml(e.target.value.replace(/\n+$/, ""))}
-        />
+        <RawYaml yaml={yaml} />
       ) : (
         <dl className={styles.list}>
-          {/* `type` is a field like any other and the YAML view shows it, but the picker
-              above is a better editor for it than a text box, so it is not listed twice. */}
           {fields
-            .filter((f) => f.key !== "type")
+            .filter((f) => !hidden.has(f.key))
             .map((f) => (
               <div className={styles.row} key={f.key}>
                 <dt className={styles.key}>{f.key}</dt>
@@ -115,19 +177,7 @@ export function PropertiesPanel() {
                       onChange={(e) => update(setField(fields, f.key, e.target.checked))}
                     />
                   ) : (
-                    <input
-                      className={styles.input}
-                      defaultValue={display(f)}
-                      aria-label={f.key}
-                      onBlur={(e) => {
-                        const v = coerce(f.kind, e.target.value);
-                        if (display({ ...f, value: v }) !== display(f))
-                          update(setField(fields, f.key, v));
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                      }}
-                    />
+                    <ValueInput field={f} onCommit={(v) => update(setField(fields, f.key, v))} />
                   )}
                   <button
                     type="button"

@@ -193,15 +193,10 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-/// Words in a note's body, front matter left out. Only a guide to tell versions apart.
+/// Words in a Snapshot, counted the one way a note's words are counted anywhere
+/// (`index::words`, WP-5.13), so History agrees with the status bar about the same text.
 pub fn word_count(text: &str) -> u32 {
-    let body = text
-        .strip_prefix("---\n")
-        .and_then(|rest| rest.find("\n---").map(|end| &rest[end + 4..]))
-        .unwrap_or(text);
-    body.split_whitespace()
-        .filter(|w| w.chars().any(char::is_alphanumeric))
-        .count() as u32
+    crate::index::words::count(text)
 }
 
 /* ---------------- where ---------------- */

@@ -51,16 +51,18 @@ test("properties panel edits front matter and the saved YAML follows", async ({ 
   await expect(page.getByTestId("note-editor").locator(".aml-front-matter")).toContainText(
     "2 fields",
   );
-  await panel.getByLabel("New property name").fill("target_words");
+  // Not `target_words`, which this test used to add: that one is the Goals section's to edit,
+  // and Properties no longer lists it a second time (WP-5.13).
+  await panel.getByLabel("New property name").fill("year");
   await panel.getByRole("button", { name: "Add" }).click();
-  await panel.getByLabel("target_words", { exact: true }).fill("4000");
-  await panel.getByLabel("target_words", { exact: true }).press("Enter");
+  await panel.getByLabel("year", { exact: true }).fill("4000");
+  await panel.getByLabel("year", { exact: true }).press("Enter");
   await expect(page.getByTestId("note-editor").locator(".aml-front-matter")).toContainText(
     "3 fields",
   );
   await expect(page.getByTestId("save-state")).toHaveText("Saved", { timeout: 4000 });
   const md = await written(page);
-  expect(md, md ?? "").toMatch(/^---\ntype: chapter\nstatus: final\ntarget_words: 4000\n---\n/);
+  expect(md, md ?? "").toMatch(/^---\ntype: chapter\nstatus: final\nyear: 4000\n---\n/);
 });
 
 test("insert table from the palette, edit it with the table menu, save canonical markdown", async ({

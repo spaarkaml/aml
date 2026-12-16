@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event;
 
 use crate::folio::{Folio, FolioError, Result};
-use crate::index::graph::Graph;
+use crate::index::graph::{Graph, ProjectGroup};
 use crate::index::{db_path_for, Index, IndexStatus, NoteIndexEntry, SearchHit};
 use crate::state::AppState;
 
@@ -123,18 +123,28 @@ pub fn index_search(
 /// The link graph: the whole Folio, or one note's neighbourhood out to `depth` steps.
 ///
 /// Boundings come from the Folio rather than the index — they are authored, not derived —
-/// and the graph colours its nodes by them.
+/// and the graph colours its nodes by them. So do the Projects, each named by its manifest's
+/// title: a note in no Bounding is drawn as the Project it is inside (WP-5.13).
 #[tauri::command]
 #[specta::specta]
 pub fn graph_build(state: State<AppState>, focus: Option<String>, depth: u32) -> Result<Graph> {
-    let boundings = {
+    let (boundings, projects) = {
         let guard = state
             .folio
             .lock()
             .map_err(|e| FolioError::Io(e.to_string()))?;
-        guard.as_ref().ok_or(FolioError::NoFolioOpen)?.boundings()?
+        let folio = guard.as_ref().ok_or(FolioError::NoFolioOpen)?;
+        let projects: Vec<ProjectGroup> = folio
+            .projects()?
+            .into_iter()
+            .map(|p| ProjectGroup {
+                title: folio.manifest(&p.path).map_or(p.name, |m| m.title),
+                path: p.path,
+            })
+            .collect();
+        (folio.boundings()?, projects)
     };
     with_index(&state, |index| {
-        index.graph(&boundings, focus.as_deref(), depth.clamp(1, 4))
+        index.graph(&boundings, &projects, focus.as_deref(), depth.clamp(1, 4))
     })
 }

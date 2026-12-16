@@ -60,7 +60,8 @@ export const commands = {
 	 *  The link graph: the whole Folio, or one note's neighbourhood out to `depth` steps.
 	 * 
 	 *  Boundings come from the Folio rather than the index — they are authored, not derived —
-	 *  and the graph colours its nodes by them.
+	 *  and the graph colours its nodes by them. So do the Projects, each named by its manifest's
+	 *  title: a note in no Bounding is drawn as the Project it is inside (WP-5.13).
 	 */
 	graphBuild: (focus: string | null, depth: number) => typedError<Graph, FolioError>(__TAURI_INVOKE("graph_build", { focus, depth })),
 	/**  Resolves each link as seen from `from`; `null` where nothing matches. */
@@ -401,6 +402,9 @@ export type Bounding = {
 	notes: string[],
 };
 
+/**  What a cluster is: a Bounding the user made, or a Project standing in for one. */
+export type ClusterKind = "bounding" | "project";
+
 export type Conflict = {
 	/**  Folio-relative path of the set-aside copy. */
 	path: string,
@@ -470,12 +474,15 @@ export type Graph = {
 	truncated: boolean,
 };
 
-/**  A Bounding, as much of it as the graph draws. */
+/**  A Bounding or a Project, as much of it as the graph draws. */
 export type GraphCluster = {
+	/**  A Bounding's own id, or `project:<path>` — a Bounding's id is a slug and has no colon. */
 	id: string,
+	/**  The Bounding's name, or the Project's title. */
 	name: string,
 	colour: string,
 	notes: number,
+	kind: ClusterKind,
 };
 
 export type GraphEdge = {
@@ -496,7 +503,10 @@ export type GraphNode = {
 	outgoing: number,
 	/**  Links from elsewhere that land here. */
 	incoming: number,
-	/**  The id of the first Bounding holding it, if any. */
+	/**
+	 *  The id of the cluster it is drawn in: the first Bounding holding it, else the
+	 *  Project it is inside, else none.
+	 */
 	cluster: string | null,
 	/**
 	 *  Steps from the focus note. 0 for the focus itself, and for every node when there is

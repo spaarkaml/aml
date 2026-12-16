@@ -8,6 +8,12 @@
 //! Clusters are Boundings (ADR-011): a note's cluster is the first Bounding that holds it, in
 //! the order they are written in `boundings.yaml`. A note can be in several and the graph
 //! has to put it somewhere; the order the user wrote is the only answer that is theirs.
+//!
+//! A note in no Bounding that is inside a Project is drawn as that Project's (WP-5.13): the
+//! Bounding prompt does not ask about a Project's notes, because the Project is already
+//! their home, so without this a whole book was drawn as loose notes "in no Bounding". A
+//! Bounding still comes first — it is the grouping the user made by hand — and a Project
+//! never takes a note out of one.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -15,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::{sql_err, Index};
-use crate::boundings::Bounding;
+use crate::boundings::{Bounding, PALETTE};
 use crate::folio::Result;
 
 /// The most notes a Folio-wide graph will draw.
@@ -35,7 +41,8 @@ pub struct GraphNode {
     pub outgoing: u32,
     /// Links from elsewhere that land here.
     pub incoming: u32,
-    /// The id of the first Bounding holding it, if any.
+    /// The id of the cluster it is drawn in: the first Bounding holding it, else the
+    /// Project it is inside, else none.
     pub cluster: Option<String>,
     /// Steps from the focus note. 0 for the focus itself, and for every node when there is
     /// no focus.
@@ -52,14 +59,73 @@ pub struct GraphEdge {
     pub count: u32,
 }
 
-/// A Bounding, as much of it as the graph draws.
+/// What a cluster is: a Bounding the user made, or a Project standing in for one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ClusterKind {
+    Bounding,
+    Project,
+}
+
+/// A Bounding or a Project, as much of it as the graph draws.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphCluster {
+    /// A Bounding's own id, or `project:<path>` — a Bounding's id is a slug and has no colon.
     pub id: String,
+    /// The Bounding's name, or the Project's title.
     pub name: String,
     pub colour: String,
     pub notes: u32,
+    pub kind: ClusterKind,
+}
+
+/// A Project, as much of it as the graph needs: where it is and what it is called.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectGroup {
+    /// Folio-relative folder.
+    pub path: String,
+    /// The manifest's title.
+    pub title: String,
+}
+
+fn project_cluster_id(path: &str) -> String {
+    format!("project:{path}")
+}
+
+/// The Project folder holding `note`: the innermost, as `project::project_of` has it.
+fn project_holding<'a>(projects: &'a [ProjectGroup], note: &str) -> Option<&'a ProjectGroup> {
+    projects
+        .iter()
+        .filter(|p| {
+            note.strip_prefix(p.path.as_str())
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
+        .max_by_key(|p| p.path.len())
+}
+
+/// A colour for each Project. A Project has none of its own, so it takes one from the palette
+/// Boundings are given theirs from: the ones no Bounding is using first, so that a Project is
+/// not mistaken for the Bounding beside it, and round again when there are more Projects than
+/// colours. By path, so the same Folio always draws the same map.
+fn project_colours<'a>(
+    boundings: &[Bounding],
+    projects: &'a [ProjectGroup],
+) -> HashMap<&'a str, &'static str> {
+    let used: HashSet<String> = boundings.iter().map(|b| b.colour.to_lowercase()).collect();
+    let mut order: Vec<&'static str> = PALETTE
+        .iter()
+        .copied()
+        .filter(|c| !used.contains(*c))
+        .collect();
+    order.extend(PALETTE.iter().copied().filter(|c| used.contains(*c)));
+    let mut paths: Vec<&str> = projects.iter().map(|p| p.path.as_str()).collect();
+    paths.sort_unstable();
+    paths
+        .into_iter()
+        .enumerate()
+        .map(|(i, path)| (path, order[i % order.len()]))
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -152,7 +218,13 @@ impl Index {
     /// `focus` of `None` is the Folio, isolated notes included — a note nothing links to is
     /// exactly what someone opens a graph to find. With a focus it is that note's
     /// neighbourhood out to `depth` steps, following links in either direction.
-    pub fn graph(&self, boundings: &[Bounding], focus: Option<&str>, depth: u32) -> Result<Graph> {
+    pub fn graph(
+        &self,
+        boundings: &[Bounding],
+        projects: &[ProjectGroup],
+        focus: Option<&str>,
+        depth: u32,
+    ) -> Result<Graph> {
         let edges = resolved_edges(self)?;
 
         let mut stmt = self
@@ -217,7 +289,13 @@ impl Index {
             .map(|(path, title, words)| GraphNode {
                 outgoing: *outgoing.get(path.as_str()).unwrap_or(&0),
                 incoming: *incoming.get(path.as_str()).unwrap_or(&0),
-                cluster: cluster_of.get(path.as_str()).map(|c| (*c).to_string()),
+                // A Bounding first; a Project only for a note no Bounding holds.
+                cluster: cluster_of
+                    .get(path.as_str())
+                    .map(|c| (*c).to_string())
+                    .or_else(|| {
+                        project_holding(projects, path).map(|p| project_cluster_id(&p.path))
+                    }),
                 depth: *keep.get(path).unwrap_or(&0),
                 path: path.clone(),
                 title: title.clone(),
@@ -233,22 +311,37 @@ impl Index {
             .collect();
         drawn.sort_by(|a, b| a.from.cmp(&b.from).then_with(|| a.to.cmp(&b.to)));
 
-        // Only the Boundings with something on screen, so the key never names a colour the
-        // graph is not using.
-        let on_screen: HashSet<&str> = nodes.iter().filter_map(|n| n.cluster.as_deref()).collect();
-        let clusters = boundings
+        // Only the clusters with something on screen, so the key never names a colour the
+        // graph is not using: the Boundings in the order they were written, then the Projects.
+        let mut drawn_in: HashMap<&str, u32> = HashMap::new();
+        for id in nodes.iter().filter_map(|n| n.cluster.as_deref()) {
+            *drawn_in.entry(id).or_insert(0) += 1;
+        }
+        let mut clusters: Vec<GraphCluster> = boundings
             .iter()
-            .filter(|b| on_screen.contains(b.id.as_str()))
-            .map(|b| GraphCluster {
-                id: b.id.clone(),
-                name: b.name.clone(),
-                colour: b.colour.clone(),
-                notes: nodes
-                    .iter()
-                    .filter(|n| n.cluster.as_deref() == Some(b.id.as_str()))
-                    .count() as u32,
+            .filter_map(|b| {
+                Some(GraphCluster {
+                    notes: *drawn_in.get(b.id.as_str())?,
+                    id: b.id.clone(),
+                    name: b.name.clone(),
+                    colour: b.colour.clone(),
+                    kind: ClusterKind::Bounding,
+                })
             })
             .collect();
+        let colours = project_colours(boundings, projects);
+        let mut by_path: Vec<&ProjectGroup> = projects.iter().collect();
+        by_path.sort_by(|a, b| a.path.cmp(&b.path));
+        clusters.extend(by_path.into_iter().filter_map(|p| {
+            let id = project_cluster_id(&p.path);
+            Some(GraphCluster {
+                notes: *drawn_in.get(id.as_str())?,
+                name: p.title.clone(),
+                colour: colours.get(p.path.as_str()).copied()?.to_string(),
+                kind: ClusterKind::Project,
+                id,
+            })
+        }));
 
         Ok(Graph {
             nodes,
@@ -302,7 +395,7 @@ mod tests {
     #[test]
     fn the_whole_folio_includes_the_notes_nothing_links_to() {
         let (_dir, _folio, index) = sample();
-        let g = index.graph(&[], None, 1).unwrap();
+        let g = index.graph(&[], &[], None, 1).unwrap();
         let paths: Vec<&str> = g.nodes.iter().map(|n| n.path.as_str()).collect();
         // `d.md` is the whole reason to open a graph: nothing points at it.
         assert_eq!(paths, vec!["a.md", "b.md", "c.md", "d.md"]);
@@ -313,7 +406,7 @@ mod tests {
     #[test]
     fn repeated_links_are_one_edge_carrying_its_weight() {
         let (_dir, _folio, index) = sample();
-        let g = index.graph(&[], None, 1).unwrap();
+        let g = index.graph(&[], &[], None, 1).unwrap();
         let edge = |from: &str, to: &str| {
             g.edges
                 .iter()
@@ -329,7 +422,7 @@ mod tests {
     #[test]
     fn counts_are_per_link_and_split_by_direction() {
         let (_dir, _folio, index) = sample();
-        let g = index.graph(&[], None, 1).unwrap();
+        let g = index.graph(&[], &[], None, 1).unwrap();
         let node = |path: &str| g.nodes.iter().find(|n| n.path == path).unwrap();
         assert_eq!((node("a.md").outgoing, node("a.md").incoming), (2, 0));
         assert_eq!((node("c.md").outgoing, node("c.md").incoming), (0, 3));
@@ -341,21 +434,21 @@ mod tests {
         let (_dir, _folio, index) = sample();
         // c is only ever linked *to*, so a one-step graph around it has to follow links
         // backwards or it would be a graph of one note.
-        let g = index.graph(&[], Some("c.md"), 1).unwrap();
+        let g = index.graph(&[], &[], Some("c.md"), 1).unwrap();
         let mut paths: Vec<&str> = g.nodes.iter().map(|n| n.path.as_str()).collect();
         paths.sort();
         assert_eq!(paths, vec!["a.md", "b.md", "c.md"]);
         assert_eq!(g.nodes.iter().find(|n| n.path == "c.md").unwrap().depth, 0);
         assert_eq!(g.nodes.iter().find(|n| n.path == "a.md").unwrap().depth, 1);
         // d is not reachable at any depth; the walk does not wander into it.
-        let far = index.graph(&[], Some("c.md"), 4).unwrap();
+        let far = index.graph(&[], &[], Some("c.md"), 4).unwrap();
         assert!(!far.nodes.iter().any(|n| n.path == "d.md"));
     }
 
     #[test]
     fn an_edge_is_drawn_only_when_both_of_its_notes_are() {
         let (_dir, _folio, index) = sample();
-        let g = index.graph(&[], Some("a.md"), 1).unwrap();
+        let g = index.graph(&[], &[], Some("a.md"), 1).unwrap();
         // b and c are both one step out, so b → c comes with them …
         assert!(g.edges.iter().any(|e| e.from == "b.md" && e.to == "c.md"));
         // … and nothing points off the edge of the drawing.
@@ -372,7 +465,7 @@ mod tests {
             bounding("thesis", &["a.md", "b.md"]),
             bounding("reading", &["b.md", "c.md"]),
         ];
-        let g = index.graph(&boundings, None, 1).unwrap();
+        let g = index.graph(&boundings, &[], None, 1).unwrap();
         let cluster = |path: &str| {
             g.nodes
                 .iter()
@@ -388,6 +481,122 @@ mod tests {
         assert_eq!(g.clusters[0].notes, 2);
     }
 
+    fn project(path: &str, title: &str) -> ProjectGroup {
+        ProjectGroup {
+            path: path.to_string(),
+            title: title.to_string(),
+        }
+    }
+
+    /// A book of two chapters and a character, a note beside it, and one in a Bounding.
+    fn with_a_book() -> (tempfile::TempDir, Folio, Index) {
+        folio_with(&[
+            ("Novel/one.md", "# One\n[[two]]\n"),
+            ("Novel/two.md", "# Two\n"),
+            ("Novel/bible/character/Mara.md", "# Mara\n"),
+            ("Novel/side/aside.md", "# Aside\n"),
+            ("Novella.md", "# Not in the Novel folder\n"),
+            ("uni/essay.md", "# Essay\n"),
+        ])
+    }
+
+    #[test]
+    fn a_note_in_a_project_and_no_bounding_is_drawn_as_that_project() {
+        let (_dir, _folio, index) = with_a_book();
+        let projects = vec![project("Novel", "The Salt Road")];
+        let g = index.graph(&[], &projects, None, 1).unwrap();
+        let cluster = |path: &str| {
+            g.nodes
+                .iter()
+                .find(|n| n.path == path)
+                .unwrap()
+                .cluster
+                .clone()
+        };
+        assert_eq!(cluster("Novel/one.md").as_deref(), Some("project:Novel"));
+        // The story bible is in the Project's folder, so it is the Project's too.
+        assert_eq!(
+            cluster("Novel/bible/character/Mara.md").as_deref(),
+            Some("project:Novel")
+        );
+        // A name that only starts the same way is not inside the folder.
+        assert_eq!(cluster("Novella.md"), None);
+        assert_eq!(cluster("uni/essay.md"), None);
+
+        // The key names the Project by its title, not its folder, and says what it is.
+        assert_eq!(g.clusters.len(), 1);
+        let key = &g.clusters[0];
+        assert_eq!(
+            (key.id.as_str(), key.name.as_str(), key.kind),
+            ("project:Novel", "The Salt Road", ClusterKind::Project)
+        );
+        assert_eq!(key.notes, 4);
+        assert!(PALETTE.contains(&key.colour.as_str()));
+    }
+
+    #[test]
+    fn a_bounding_comes_before_a_project() {
+        let (_dir, _folio, index) = with_a_book();
+        let boundings = vec![bounding("creative", &["Novel/one.md", "uni/essay.md"])];
+        let projects = vec![project("Novel", "The Salt Road")];
+        let g = index.graph(&boundings, &projects, None, 1).unwrap();
+        let cluster = |path: &str| {
+            g.nodes
+                .iter()
+                .find(|n| n.path == path)
+                .unwrap()
+                .cluster
+                .clone()
+        };
+        // In a Bounding and in a Project: the Bounding, which the user chose by hand.
+        assert_eq!(cluster("Novel/one.md").as_deref(), Some("creative"));
+        // In the Project only: the Project, rather than "in no Bounding".
+        assert_eq!(cluster("Novel/two.md").as_deref(), Some("project:Novel"));
+        let key: Vec<(&str, ClusterKind, u32)> = g
+            .clusters
+            .iter()
+            .map(|c| (c.id.as_str(), c.kind, c.notes))
+            .collect();
+        assert_eq!(
+            key,
+            vec![
+                ("creative", ClusterKind::Bounding, 2),
+                ("project:Novel", ClusterKind::Project, 3)
+            ]
+        );
+        // The Project is not given the colour the Bounding beside it has.
+        assert_ne!(g.clusters[0].colour, g.clusters[1].colour);
+    }
+
+    #[test]
+    fn a_project_inside_a_project_keeps_its_own_notes() {
+        let (_dir, _folio, index) = with_a_book();
+        let projects = vec![
+            project("Novel", "The Salt Road"),
+            project("Novel/side", "Side story"),
+        ];
+        let g = index.graph(&[], &projects, None, 1).unwrap();
+        let aside = g
+            .nodes
+            .iter()
+            .find(|n| n.path == "Novel/side/aside.md")
+            .unwrap();
+        assert_eq!(aside.cluster.as_deref(), Some("project:Novel/side"));
+        let names: Vec<&str> = g.clusters.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, vec!["The Salt Road", "Side story"]);
+        assert_ne!(g.clusters[0].colour, g.clusters[1].colour);
+    }
+
+    #[test]
+    fn a_project_with_nothing_on_screen_is_not_in_the_key() {
+        let (_dir, _folio, index) = with_a_book();
+        let projects = vec![project("Novel", "The Salt Road")];
+        let g = index
+            .graph(&[], &projects, Some("uni/essay.md"), 1)
+            .unwrap();
+        assert!(g.clusters.is_empty());
+    }
+
     #[test]
     fn the_key_names_only_the_boundings_on_screen() {
         let (_dir, _folio, index) = sample();
@@ -395,7 +604,7 @@ mod tests {
             bounding("thesis", &["a.md"]),
             bounding("elsewhere", &["d.md"]),
         ];
-        let g = index.graph(&boundings, Some("a.md"), 1).unwrap();
+        let g = index.graph(&boundings, &[], Some("a.md"), 1).unwrap();
         let ids: Vec<&str> = g.clusters.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(
             ids,

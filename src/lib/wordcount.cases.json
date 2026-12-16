@@ -1,0 +1,227 @@
+[
+  {
+    "name": "plain prose: hyphens, contractions and numbers are one word each",
+    "markdown": "The well-known author's 3 books\n",
+    "words": 5
+  },
+  {
+    "name": "punctuation is not a word",
+    "markdown": "colour, organise; centre — and… (so) on.\n",
+    "words": 6
+  },
+  {
+    "name": "a dot inside a word keeps it one word",
+    "markdown": "Version 2.5 of the U.S. plan, e.g. this one.\n",
+    "words": 9
+  },
+  {
+    "name": "a curly apostrophe joins like a straight one",
+    "markdown": "It’s the dog’s — isn’t it?\n",
+    "words": 5
+  },
+  {
+    "name": "CJK: each ideograph, kana and hangul syllable is a word",
+    "markdown": "日本語の段落\n\n東京 is big\n\n한국어 text\n",
+    "words": 14
+  },
+  {
+    "name": "accented and non-Latin letters",
+    "markdown": "Café déjà-vu naïve Ελληνικά слово\n",
+    "words": 5
+  },
+  {
+    "name": "empty note",
+    "markdown": "",
+    "words": 0
+  },
+  {
+    "name": "front matter is not counted",
+    "markdown": "---\ntitle: skip these\nstatus: first draft\ntags: [one, two]\n---\n\nBody words here.\n",
+    "words": 3
+  },
+  {
+    "name": "front matter alone",
+    "markdown": "---\nsynopsis: Nothing below\n---\n",
+    "words": 0
+  },
+  {
+    "name": "a heading's words count and its marks do not",
+    "markdown": "# Two words\n\n## And three more ##\n\n###### Six\n",
+    "words": 6
+  },
+  {
+    "name": "a setext heading and a rule",
+    "markdown": "Title\n=====\n\nPara one\n\n---\n\nPara two\n\n* * *\n",
+    "words": 5
+  },
+  {
+    "name": "a bulleted list: the markers are not words",
+    "markdown": "- one\n- two\n  - nested three\n\n* four\n\n+ five\n",
+    "words": 6
+  },
+  {
+    "name": "a numbered list: the numbers are not words",
+    "markdown": "1. First thing\n2. Second thing\n3. Third\n\n10) Tenth\n",
+    "words": 6
+  },
+  {
+    "name": "a task list: the boxes are not words",
+    "markdown": "- [ ] to do\n- [x] done\n- [X] done too\n",
+    "words": 5
+  },
+  {
+    "name": "a list that mixes tasks and plain items: still no markers",
+    "markdown": "- [x] done\n- plain\n\n1. one\n2. [ ] two\n   - [X] nested done\n",
+    "words": 6
+  },
+  {
+    "name": "a number that starts a line in the middle of a paragraph is a word",
+    "markdown": "It was\n1986. A good year.\n",
+    "words": 6
+  },
+  {
+    "name": "a quote, nested",
+    "markdown": "> A quoted line\n> and another\n>\n> > nested quote\n",
+    "words": 7
+  },
+  {
+    "name": "a list inside a quote",
+    "markdown": "> 1. first\n> 2. second\n>\n> - [x] ticked\n",
+    "words": 3
+  },
+  {
+    "name": "a table: pipes and the separator row are not words",
+    "markdown": "| Name | Age |\n| --- | :-: |\n| Mara | 34 |\n| Old Tom | 7 |\n",
+    "words": 7
+  },
+  {
+    "name": "fenced code is not counted",
+    "markdown": "Before\n\n```js\nconst not = counted;\n# nor this\n```\n\n~~~\nnor this\n~~~\n\nAfter\n",
+    "words": 2
+  },
+  {
+    "name": "a longer fence holds a shorter one",
+    "markdown": "````md\n```\nstill code\n```\n````\n\nprose\n",
+    "words": 1
+  },
+  {
+    "name": "fenced code inside a quote and a list",
+    "markdown": "> quoted\n> ```\n> not counted\n> ```\n\n- item\n\n  ```\n  not counted\n  ```\n",
+    "words": 2
+  },
+  {
+    "name": "indented code is not counted, in a paragraph's place or a list item's",
+    "markdown": "Para\n\n    indented code here\n\nAfter\n\n- item\n\n      code in the item\n\n- last\n",
+    "words": 4
+  },
+  {
+    "name": "an HTML comment is not counted: its own line, many lines, or inside a sentence",
+    "markdown": "Shown\n\n<!-- hidden note -->\n\n<!--\nmany\nlines\n-->\n\nAlso shown <!-- inline --> here\n",
+    "words": 4
+  },
+  {
+    "name": "emphasis, strikethrough and inline code: the marks are not words",
+    "markdown": "Some **bold**, *italic*, _also italic_, ~~struck~~ and `inline code` words\n",
+    "words": 10
+  },
+  {
+    "name": "a link counts its text, never its address or title",
+    "markdown": "See [the guide](https://example.com/a/b \"Title here\") and [another](other%20note.md) or [a (bracketed) one](<path with spaces.md>).\n",
+    "words": 9
+  },
+  {
+    "name": "a reference link counts its text, and its definition is not prose",
+    "markdown": "See [the docs][ref] here.\n\n[ref]: https://example.com \"Docs\"\n",
+    "words": 4
+  },
+  {
+    "name": "a bare address is counted as it reads",
+    "markdown": "Visit <https://example.com/path> now\n",
+    "words": 5
+  },
+  {
+    "name": "an image is not words",
+    "markdown": "![alt text](assets/pic.png) caption\n\n![[map.png|300]]\n\n![alt [nested] text](a.png \"title words\")\n",
+    "words": 1
+  },
+  {
+    "name": "a wiki link counts what it shows: the alias, else the target",
+    "markdown": "[[Mara]] met [[Notes/Tom Reed|Tom]] at [[Places#The Docks]] by [[04 Methods]]\n",
+    "words": 8
+  },
+  {
+    "name": "a highlight: neither the fences nor the colour are words",
+    "markdown": "==marked== and ==blue words=={blue} and ==**bold** one=={green}\n",
+    "words": 7
+  },
+  {
+    "name": "a tag is one word",
+    "markdown": "Tagged #thesis/ch3 and #draft_two (#paren) but not#this or #2026\n",
+    "words": 10
+  },
+  {
+    "name": "a callout: its kind is not a word, its title and body are",
+    "markdown": "> [!warning]- Read this first\n> The body, which is ordinary.\n> - a point\n\n> [!note]\n> Untitled one.\n",
+    "words": 12
+  },
+  {
+    "name": "a footnote: the marker is not a word, the note is",
+    "markdown": "A claim.[^1]\n\n[^1]: The source says so.\n",
+    "words": 6
+  },
+  {
+    "name": "a citation is not words",
+    "markdown": "As argued [@smith2020, p. 4] before\n",
+    "words": 3
+  },
+  {
+    "name": "an escaped mark is the character it names",
+    "markdown": "A \\*literal\\* star, it\\'s 5 \\- 3 and snake\\_case and well\\-known\n",
+    "words": 11
+  },
+  {
+    "name": "a character reference is the character it names",
+    "markdown": "Tom &amp; Jerry&nbsp;&mdash; 2024 &#169; AT&#38;T caf&eacute;s\n",
+    "words": 6
+  },
+  {
+    "name": "inline HTML is counted as it is written",
+    "markdown": "Line<br>break and <span class=\"x\">span</span>\n",
+    "words": 9
+  },
+  {
+    "name": "maths is counted as it is written",
+    "markdown": "Inline $x^2$ and\n\n$$\ny = mx + b\n$$\n",
+    "words": 7
+  },
+  {
+    "name": "Windows line endings and a byte-order mark",
+    "markdown": "\ufeff---\r\ntitle: skip\r\n---\r\n\r\n# Heading here\r\n\r\n- one\r\n- two\r\n",
+    "words": 4
+  },
+  {
+    "name": "a numbered list inside another, and a number that is only a sentence",
+    "markdown": "1. Outer\n\t1. Inner one\n\t2. Inner two\n2. Outer again\n   1986. Still the second item.\n\n- a bullet\n  3. three inside it\n",
+    "words": 18
+  },
+  {
+    "name": "a table row is read a cell at a time: a pipe ends the cell unless it is escaped",
+    "markdown": "| Who | Link |\n| --- | --- |\n| Mara | [[Mara Voss\\|Mara]] |\n| Tom | [[Tom Reed|Tom]] |\n| Code | `a|b` |\n",
+    "words": 11
+  },
+  {
+    "name": "a heading ends the list above it",
+    "markdown": "- item\n## Heading\n    indented code\n\nprose\n",
+    "words": 3
+  },
+  {
+    "name": "text indented under a list item is still its text",
+    "markdown": "- item\n\n    more of the item\n\n1. one\n\n   also one\n\nBack at the margin.\n",
+    "words": 12
+  },
+  {
+    "name": "everything at once",
+    "markdown": "---\ntitle: The Crossing\nstatus: drafting\n---\n\n# Chapter One\n\nMara's well-known map of the [[Salt Road|road]] was ==wrong=={orange}.\n\n- first point\n- second point\n\n1. step one\n2. step two\n\n> A quoted line\n\n> [!note] Remember\n> Check the dates.\n\n| Place | Days |\n| --- | --- |\n| Harbour | 3 |\n\n```\ncode is not prose\n```\n\n<!-- nor is a comment -->\n\n東京 at last, see [the guide](https://example.com/guide). #draft\n",
+    "words": 37
+  }
+]

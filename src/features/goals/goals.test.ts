@@ -1,5 +1,14 @@
 import type { Field } from "@/features/properties/frontmatter";
-import { daysLeft, describePace, fraction, noteGoal, pacePerDay, streakOf } from "./goals";
+import {
+  type Book,
+  bookProgress,
+  daysLeft,
+  describePace,
+  fraction,
+  noteGoal,
+  pacePerDay,
+  streakOf,
+} from "./goals";
 
 const field = (key: string, value: unknown): Field => ({ key, value, kind: "other" });
 
@@ -78,5 +87,41 @@ describe("streaks", () => {
     expect(streakOf(history, 100, "2026-09-11")).toBe(4);
     expect(streakOf(history, 5000, "2026-09-11")).toBe(0);
     expect(streakOf(history, 0, "2026-09-11")).toBe(0);
+  });
+});
+
+describe("the book's goal beside the chapter's", () => {
+  const book: Book = {
+    title: "The Salt Road",
+    target: 90_000,
+    deadline: "2027-03-01",
+    binder: [
+      { path: "Book/part one", kind: "folder", include: true, words: 0 },
+      { path: "Book/part one/01.md", kind: "note", include: true, words: 1200 },
+      { path: "Book/part one/02.md", kind: "note", include: true, words: 800 },
+      { path: "Book/notes.md", kind: "note", include: false, words: 5000 },
+    ],
+  };
+
+  it("is the words a compile would include, against the manifest's target", () => {
+    expect(bookProgress(book, null, 0)).toEqual({
+      title: "The Salt Road",
+      words: 2000,
+      goal: { target: 90_000, deadline: "2027-03-01" },
+    });
+  });
+
+  it("counts the open document as it stands in the editor, not as it was saved", () => {
+    expect(bookProgress(book, "Book/part one/02.md", 950)?.words).toBe(2150);
+    // What a compile leaves out is left out here too, open or not.
+    expect(bookProgress(book, "Book/notes.md", 6000)?.words).toBe(2000);
+    // A story-bible note is no document: the book's count is not its count.
+    expect(bookProgress(book, "Book/bible/character/Mara.md", 300)?.words).toBe(2000);
+  });
+
+  it("is nothing for a Project with no target, and for a note in no Project", () => {
+    expect(bookProgress({ ...book, target: null }, null, 0)).toBeNull();
+    expect(bookProgress({ ...book, target: 0 }, null, 0)).toBeNull();
+    expect(bookProgress(null, "Inbox.md", 10)).toBeNull();
   });
 });

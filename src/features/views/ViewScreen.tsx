@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/icons";
+import { InlineField } from "@/app/ui/InlineField";
 import { useEditorStore } from "@/features/editor/store";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
 import { useFolioStore } from "@/features/folio/store";
@@ -58,7 +59,7 @@ export function ViewScreen() {
   const [editing, setEditing] = useState<{ path: string; key: string } | null>(null);
   const [adding, setAdding] = useState<{ x: number; y: number } | null>(null);
   const [armed, setArmed] = useState(false);
-  const [newName, setNewName] = useState<string | null>(null);
+  const [addingRow, setAddingRow] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // A different View is a different query; the field follows the View, not the other way.
@@ -67,7 +68,7 @@ export function ViewScreen() {
     setQuery(view?.query ?? "");
     setEditing(null);
     setArmed(false);
-    setNewName(null);
+    setAddingRow(false);
   }, [view?.id]);
 
   // Opening a note, or a Project screen, is how you leave: the page can show one thing.
@@ -213,31 +214,26 @@ export function ViewScreen() {
           spellCheck={false}
           data-testid="view-query"
         />
-        {newRow && newName !== null ? (
-          <input
+        {newRow && addingRow ? (
+          // The shared name field (WP-5.13): Enter makes the row and leaves the field ready
+          // for the next, and clicking away makes it too — this one used to throw away a
+          // name it was left with, where the same click keeps it everywhere else.
+          <InlineField
+            keepOpen
             className={styles.newName}
-            value={newName}
-            // biome-ignore lint/a11y/noAutofocus: the field appears because the user asked for it
-            autoFocus
             placeholder={`Name of the ${newRow.type}`}
-            aria-label={`Name of the new ${newRow.type}`}
-            onChange={(e) => setNewName(e.target.value)}
-            onBlur={() => setNewName(null)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setNewName(null);
-              if (e.key !== "Enter") return;
-              const name = newName;
-              // Stays open and empty: several in a row is several names and several Enters.
-              setNewName("");
-              if (name.trim()) void addRow(newRow.type, newRow.dir, name);
+            label={`Name of the new ${newRow.type}`}
+            testId="view-new-name"
+            onCommit={async (name) => {
+              await addRow(newRow.type, newRow.dir, name);
             }}
-            data-testid="view-new-name"
+            onCancel={() => setAddingRow(false)}
           />
         ) : newRow ? (
           <button
             type="button"
             className={styles.add}
-            onClick={() => setNewName("")}
+            onClick={() => setAddingRow(true)}
             title={`A new ${newRow.type}${newRow.dir ? ` in ${newRow.dir}` : ""}, from its Template`}
             data-testid="view-new-row"
           >

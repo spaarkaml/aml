@@ -22,10 +22,14 @@ finding's letter in the audit is in brackets.
    follow the note: a value changed elsewhere shows at once, and leaving a field you did not
    change writes nothing. The Corkboard saves the open note before it writes that note's
    card, as Threads and Views already do.
-3. **The graph knows a Project [H3, the part that needs no decision].** A Note is clustered by
-   its Bounding, exactly as before; only a Note in **no** Bounding that is inside a Project is
-   drawn as that Project's territory instead of as belonging nowhere. A novel's chapters stop being drawn as "in no Bounding". What Boundings and Tags
-   are each *for* is a question for Bryce and is not touched here.
+3. **The graph knows a Project [H3, the part that needs no decision].** A Note's cluster is
+   the first Bounding that holds it, exactly as before: **Boundings come first** (Bryce,
+   2026-12-16 — they keep kinds of work apart, and the graph is where that shows). Only a
+   Note that is in no Bounding and is inside a Project is drawn as that Project's territory,
+   named by the Project's title and marked *Project* in the key; a Note in neither is loose,
+   as before. A novel's chapters stop being drawn as "in no Bounding". A Project never
+   overrides a Bounding. Its colour is one of the Bounding palette's that no Bounding is
+   using, while there is one. What Tags are *for* is not touched here.
 4. **A story-bible Type goes to the story bible [M4].** *New Character Note* (and Place,
    Faction, Item — any Type whose Template the bible seeded) from the palette makes the Note
    in the bible folder of the Project you are in, or of the Project the open note belongs to,
@@ -40,20 +44,60 @@ finding's letter in the audit is in brackets.
    Backlinks' unlinked mentions says it is any note naming this one. The matching rules do
    not change.
 
+Found while building, and fixed because each was the same fault in another place:
+- **A third word counter.** History's words per Snapshot (`snapshots.rs::word_count`) had a
+  rule of its own; it now calls the index's. The mock had two more, now the editor's.
+- **The YAML view** in Properties had the stale-value fault too, with the whole front matter
+  at stake rather than one key. It follows the note like the fields.
+- **Goals' Target field** wrote the front matter back on every blur; it now writes only a
+  changed target, which also stops it deleting a `target_words` it could not read.
+- **The editor's own count of a mixed task list** (`- [ ] one` beside `- plain`, held Raw)
+  counted the `x` of `[x]` and a numbered item's `1`; `wordcount.ts` now leaves them out.
+- **A note with inline maths could not be parsed** until something had been serialised
+  (`mdast.ts`: the serialiser's extensions were read before its plugins had attached). Found
+  because the mock now parses notes to count them. Fixed by freezing the processor.
+
 **Dependencies:** none added.
 
 ## Acceptance criteria
-- [ ] The shared cases pass in both `wordcount.test.ts` and the Rust index tests, including a
-      list, a heading, a quote, a table, a code fence, an HTML comment, front matter and CJK.
-- [ ] For a note with all of those, the status bar and the Binder show the same number (e2e
-      against the mock, which mirrors the rule).
-- [ ] A Project document's Context panel shows `status` once; changing it in the Project
+- [x] The shared cases pass in both `wordcount.test.ts` and the Rust index tests, including a
+      list, a heading, a quote, a table, a code fence, an HTML comment, front matter and CJK
+      (`src/lib/wordcount.cases.json`, read by `wordcount.test.ts` and by
+      `index::words::tests::counts_every_shared_case_as_the_editor_does`).
+- [x] For a note with all of those, the status bar and the Binder show the same number (e2e
+      against the mock, which mirrors the rule — `e2e/one-answer.spec.ts`).
+- [x] A Project document's Context panel shows `status` once; changing it in the Project
       section and then clicking into and out of a Properties field leaves it changed.
-- [ ] The graph's clusters name the Project for its Notes (Rust test on `graph.rs`).
-- [ ] *New Character Note* inside a Project with a story bible lands in `bible/` and is
+- [x] The graph's clusters name the Project for its Notes that are in no Bounding, and a
+      Bounding comes first (Rust tests on `graph.rs`).
+- [x] *New Character Note* inside a Project with a story bible lands in `bible/` and is
       counted by Appearances (e2e).
-- [ ] A name typed into a View's new row and clicked away from makes the row (e2e).
-- [ ] `pnpm check` green; `pnpm e2e` green.
+- [x] A name typed into a View's new row and clicked away from makes the row (e2e).
+- [x] `pnpm check` green; `pnpm e2e` green.
+
+## Where the two word counts can still differ
+The editor counts a parsed tree and the index reads lines, so they agree on every case in the
+table and on everything writers ordinarily type, and can part on markdown at its edges. Each
+of these was found by running both counters over the repository's own documents, the test
+corpus and some 120 adversarial snippets (185 texts; 2 differed at the end):
+- **Markdown inside a raw HTML block** (`<div>` … `</div>`): the editor counts the text as
+  written, the index reads it as markdown, so `**` or a link's address inside one can differ.
+- **`<!--` that is never closed**, mid-line: the index leaves out what follows until a blank
+  line; the editor counts it.
+- **An escaped brace after a highlight** (`==word==\{blue}`): the editor still reads the
+  colour, the index counts `blue`.
+- **A numbered line straight after a lazy continuation of a quote** (`> a` / `b 2. c` /
+  `3. d`): the editor starts a list at `3.`, the index counts the `3`.
+- **Indented code and lists at depth**: which list an indented line belongs to is
+  approximated by its column, and a link or footnote definition written inside a quote or a
+  list item is not found.
+- **A callout whose title line is itself a heading or a list**: the editor counts none of
+  it, the index counts the title.
+- **A tag pressed against emphasis or code** (`*x*#tag/sub`): the same count unless the tag
+  has a `/` or `_` in it.
+- **Lone carriage returns** as line endings, and a link definition spread over several lines.
+- **Typing not yet saved**: the status bar counts the document in the editor and the index
+  the file, so they meet at the next save.
 
 ## Left for Bryce (not built here)
 - ~~Whether Boundings stay~~ **Decided 2026-12-16: they stay, unchanged.** A Bounding is a

@@ -5,6 +5,8 @@
  */
 import { mockIPC } from "@tauri-apps/api/mocks";
 import type { FolioInfo, RecentFolio, TreeNode } from "@/ipc";
+import { markdownToDoc } from "@/lib/markdown";
+import { countWords } from "@/lib/wordcount";
 
 const MOCK_ROOT = "/mock/Writing";
 
@@ -73,8 +75,13 @@ function mockTakeSnapshot(path: string, text: string, label: string | null): Moc
 }
 
 function mockSnapshotInfo(s: MockSnapshot) {
-  const words = s.text.split(/\s+/).filter((w) => /\w/.test(w)).length;
-  return { id: s.id, taken: s.taken, label: s.label, words, size: s.text.length };
+  return {
+    id: s.id,
+    taken: s.taken,
+    label: s.label,
+    words: mockWords(s.text),
+    size: s.text.length,
+  };
 }
 
 /** Assets the harness has been handed, so a diagram survives being inserted and reopened. */
@@ -835,12 +842,13 @@ const manifests = new Map<string, MockManifest>([
   ],
 ]);
 
-/** Words outside the front matter — the same rule the index uses. */
+/**
+ * A note's words, by the one rule (WP-5.13): the index counts in Rust what `lib/wordcount.ts`
+ * counts here, and `wordcount.cases.json` holds the two to the same answers — so the mock
+ * uses the editor's counter itself rather than a third copy of the rule.
+ */
 function mockWords(text: string): number {
-  const body = /^---\n[\s\S]*?\n---\n?/.test(text)
-    ? text.replace(/^---\n[\s\S]*?\n---\n?/, "")
-    : text;
-  return body.split(/\s+/).filter(Boolean).length;
+  return countWords(markdownToDoc(text));
 }
 
 function mockFm(text: string, key: string): string {
@@ -1315,29 +1323,58 @@ function mockGraph(focus: string | null, depth: number) {
     depths = near;
   }
   const drawn = edges.filter((e) => keep.has(e.from) && keep.has(e.to));
+  // A Bounding first; a note in none that is inside a Project is drawn as the Project's
+  // (WP-5.13, `index/graph.rs`), the innermost one.
+  const projects = [...manifests.keys()].sort();
+  const projectOf = (path: string) =>
+    projects.filter((p) => path.startsWith(`${p}/`)).sort((x, y) => y.length - x.length)[0];
+  const clusterOf = (path: string) => {
+    const bounding = boundings.find((b) => b.notes.includes(path));
+    if (bounding) return bounding.id;
+    const project = projectOf(path);
+    return project ? `project:${project}` : null;
+  };
   const nodes = paths
     .filter((p) => keep.has(p))
     .map((path) => ({
       path,
       title: stem(path),
-      words: 100,
+      words: mockWords(notes.get(path)?.text ?? ""),
       outgoing: drawn.filter((e) => e.from === path).reduce((n, e) => n + e.count, 0),
       incoming: drawn.filter((e) => e.to === path).reduce((n, e) => n + e.count, 0),
-      cluster: boundings.find((b) => b.notes.includes(path))?.id ?? null,
+      cluster: clusterOf(path),
       depth: focus ? (depths?.get(path) ?? 0) : 0,
     }));
   const on = new Set(nodes.map((n) => n.cluster).filter(Boolean));
+  // A Project takes a colour no Bounding is using, while there is one.
+  const used = boundings.map((b) => b.colour.toLowerCase());
+  const spare = [
+    ...BOUNDING_PALETTE.filter((c) => !used.includes(c)),
+    ...BOUNDING_PALETTE.filter((c) => used.includes(c)),
+  ];
   return {
     nodes,
     edges: drawn,
-    clusters: boundings
-      .filter((b) => on.has(b.id))
-      .map((b) => ({
-        id: b.id,
-        name: b.name,
-        colour: b.colour,
-        notes: nodes.filter((n) => n.cluster === b.id).length,
-      })),
+    clusters: [
+      ...boundings
+        .filter((b) => on.has(b.id))
+        .map((b) => ({
+          id: b.id,
+          name: b.name,
+          colour: b.colour,
+          notes: nodes.filter((n) => n.cluster === b.id).length,
+          kind: "bounding" as const,
+        })),
+      ...projects
+        .map((path, i) => ({
+          id: `project:${path}`,
+          name: manifests.get(path)?.title || stem(path),
+          colour: spare[i % spare.length] as string,
+          notes: nodes.filter((n) => n.cluster === `project:${path}`).length,
+          kind: "project" as const,
+        }))
+        .filter((c) => on.has(c.id)),
+    ],
     total: paths.length,
     truncated: false,
   };

@@ -38,7 +38,7 @@ pub struct NoteFacts {
     pub props: Vec<(String, String)>,
     /// Everything after the front matter, for full-text search.
     pub body: String,
-    /// Whitespace-separated tokens outside front matter and fenced code.
+    /// The note's word count, by the editor's rule (`index::words`, WP-5.13).
     pub words: u32,
 }
 
@@ -321,7 +321,6 @@ pub fn extract(text: &str) -> NoteFacts {
             fence = Some('~');
             continue;
         }
-        facts.words += line.split_whitespace().count() as u32;
         let hashes = t.chars().take_while(|c| *c == '#').count();
         if (1..=6).contains(&hashes) {
             let rest = &t[hashes..];
@@ -342,6 +341,7 @@ pub fn extract(text: &str) -> NoteFacts {
         scan_tags(&clean, line_no, &mut facts.tags);
     }
     facts.body = body;
+    facts.words = super::words::count(text);
     facts
 }
 
@@ -414,7 +414,8 @@ mod tests {
         let g = extract("Plain text\n# Heading\n");
         assert!(g.title.is_none() && g.aliases.is_empty());
         assert_eq!(g.headings[0].text, "Heading");
-        assert_eq!(g.words, 4);
+        // `#` is a mark, not a word (WP-5.13: the index counts as the editor does).
+        assert_eq!(g.words, 3);
     }
 
     #[test]

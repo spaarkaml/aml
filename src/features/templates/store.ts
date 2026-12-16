@@ -11,8 +11,34 @@ interface TemplatesState {
   list: TemplateInfo[];
   refresh: () => Promise<void>;
   clear: () => void;
-  /** Creates a note from `template` in the active folder, opens it and starts a rename. */
+  /**
+   * Creates a note from `template`, opens it and starts a rename. It goes in `dir` when one
+   * is given, else wherever a `templateHomes` entry says a note of that Template belongs,
+   * else beside the open note.
+   */
   create: (template: string, dir?: string) => Promise<string | null>;
+}
+
+/**
+ * Others who know where a note made from some Template belongs: a Project sends a Character
+ * to its story bible (WP-5.13). Each is asked in turn and answers a folder or null. They
+ * register themselves, as `renameFollowers` do in the Folio store, so this store does not
+ * have to know what a Project is.
+ */
+export type TemplateHome = (template: TemplateInfo) => Promise<string | null>;
+export const templateHomes: TemplateHome[] = [];
+
+async function homeFor(template: string, list: TemplateInfo[]): Promise<string | null> {
+  const info = list.find((t) => t.name.toLowerCase() === template.toLowerCase()) ?? {
+    name: template,
+    path: "",
+    noteType: null,
+  };
+  for (const home of templateHomes) {
+    const dir = await home(info);
+    if (dir !== null) return dir;
+  }
+  return null;
 }
 
 /** Undoes the palette commands registered for the last template list. */
@@ -54,7 +80,7 @@ export const useTemplatesStore = create<TemplatesState>((set, get) => ({
 
   create: async (template, dir) => {
     const folio = useFolioStore.getState();
-    const target = dir ?? activeDir();
+    const target = dir ?? (await homeFor(template, get().list)) ?? activeDir();
     const name = freeName(folio.tree, target, template, ".md");
     const path = joinPath(target, name);
     const r = await commands.noteFromTemplate(path, template, {

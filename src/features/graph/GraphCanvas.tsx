@@ -15,7 +15,7 @@ import {
   step,
 } from "./layout";
 
-/** The `highlight` that means "the notes in no Bounding". */
+/** The `highlight` that means "the notes in no Bounding, nor drawn as a Project's". */
 export const LOOSE = "\u0000loose";
 
 /** What the screen's zoom buttons reach into the canvas for. */

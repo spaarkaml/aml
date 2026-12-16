@@ -3,6 +3,7 @@ import { GoalsSection } from "@/features/goals/GoalsSection";
 import { GraphPanel } from "@/features/graph/GraphPanel";
 import { BacklinksPanel } from "@/features/links/BacklinksPanel";
 import { OutlinePanel } from "@/features/outline/OutlinePanel";
+import { shownElsewhere } from "@/features/properties/owned";
 import { PropertiesPanel } from "@/features/properties/PropertiesPanel";
 import styles from "./shell.module.css";
 
@@ -24,11 +25,11 @@ export function ContextPanel() {
       ) : null}
       <details open className={styles.section} data-testid="context-properties">
         <summary className={styles.sectionTitle}>Properties</summary>
-        <PropertiesPanel />
+        <PropertiesPanel owned={(fields, path) => shownElsewhere(fields, path, inProject)} />
       </details>
       <details open className={styles.section} data-testid="context-goals">
         <summary className={styles.sectionTitle}>Goals</summary>
-        <GoalsSection />
+        <GoalsSection project={inProject?.project ?? null} />
       </details>
       <details open className={styles.section} data-testid="context-backlinks">
         <summary className={styles.sectionTitle}>Backlinks</summary>
