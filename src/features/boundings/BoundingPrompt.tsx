@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Icon } from "@/app/icons";
 import { useEditorStore } from "@/features/editor/store";
-import { useProjectStore } from "@/features/project/store";
-import { useSettingsStore } from "@/features/settings/store";
 import styles from "./BoundingPrompt.module.css";
 import { useBoundingsStore } from "./store";
 
@@ -20,16 +18,13 @@ function dismissedPaths(): string[] {
 }
 
 /**
- * True when a note already has somewhere it belongs without a Bounding: a Project's notes are
- * found through the Project, Daily notes through the calendar, and a Template is not a note
- * to be found at all. Asking about those was the prompt at its most tiresome — it sat over
- * every chapter and every character of a book that was already in one place.
+ * A Template is not a note to be found, so it is the one thing never asked about. Every other
+ * note is offered every Bounding — a chapter in a Project and a Daily note included — because a
+ * Bounding is a theme a note has, not a place it is kept: nothing about where a note lives
+ * says which Boundings it belongs to, or that it needs none (Bryce, 2026-12-16).
  */
-export function hasAHome(path: string, projects: string[], dailyFolder: string): boolean {
-  if (path.startsWith("_templates/")) return true;
-  const daily = (dailyFolder.trim() || "journal").replace(/\/+$/, "");
-  if (path.startsWith(`${daily}/`)) return true;
-  return projects.some((p) => path.startsWith(`${p}/`));
+export function isTemplate(path: string): boolean {
+  return path.startsWith("_templates/");
 }
 
 /**
@@ -43,8 +38,6 @@ export function BoundingPrompt() {
   const boundings = useBoundingsStore((s) => s.list);
   const add = useBoundingsStore((s) => s.add);
   const show = useBoundingsStore((s) => s.show);
-  const projects = useProjectStore((s) => s.list);
-  const dailyFolder = useSettingsStore((s) => s.dailyFolder);
   // "Not now" is remembered: a note dismissed once used to ask again every time it was opened.
   const [dismissed, setDismissed] = useState<string[]>(dismissedPaths);
   const dismiss = (note: string) => {
@@ -59,14 +52,7 @@ export function BoundingPrompt() {
 
   if (!path || boundings.length === 0) return null;
   if (dismissed.includes(path)) return null;
-  if (
-    hasAHome(
-      path,
-      projects.map((p) => p.path),
-      dailyFolder,
-    )
-  )
-    return null;
+  if (isTemplate(path)) return null;
   if (boundings.some((b) => b.notes.includes(path))) return null;
 
   return (

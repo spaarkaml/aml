@@ -22,9 +22,9 @@ finding's letter in the audit is in brackets.
    follow the note: a value changed elsewhere shows at once, and leaving a field you did not
    change writes nothing. The Corkboard saves the open note before it writes that note's
    card, as Threads and Views already do.
-3. **The graph knows a Project [H3, the part that needs no decision].** A Project's Notes are
-   drawn as that Project's territory; a Note in no Project is clustered by Bounding as
-   before. A novel's chapters stop being drawn as "in no Bounding". What Boundings and Tags
+3. **The graph knows a Project [H3, the part that needs no decision].** A Note is clustered by
+   its Bounding, exactly as before; only a Note in **no** Bounding that is inside a Project is
+   drawn as that Project's territory instead of as belonging nowhere. A novel's chapters stop being drawn as "in no Bounding". What Boundings and Tags
    are each *for* is a question for Bryce and is not touched here.
 4. **A story-bible Type goes to the story bible [M4].** *New Character Note* (and Place,
    Faction, Item — any Type whose Template the bible seeded) from the palette makes the Note
@@ -56,7 +56,10 @@ finding's letter in the audit is in brackets.
 - [ ] `pnpm check` green; `pnpm e2e` green.
 
 ## Left for Bryce (not built here)
-- Whether Boundings stay beside Projects and Tags, and what each is for (ADR-011).
+- ~~Whether Boundings stay~~ **Decided 2026-12-16: they stay, unchanged.** A Bounding is a
+  thematic category of a note — above Tags, a characterisation of the whole note — that any
+  note may be given and none is put into by where it lives. Nothing in this work package
+  changes them; in the graph a Bounding outranks a Project (item 3).
 - Whether **Label** goes, with the Corkboard coloured by Type instead [M6].
 - Whether the Binder becomes a section of the Browser on the Page too [M2] — it does on the
   Desk (WP-5.12).
