@@ -2,7 +2,7 @@
 
 All notable changes. Format: one entry per work package.
 
-## Unreleased
+## 0.7.0 — 2026-12-17
 
 ### WP-5.12 — The Desk (2026-12-16)
 One page for planning. **⇧⌘L** goes between the Desk, where you plan, and the Page, where you write; the Page, Focus, Typewriter and Zen are as they were.
