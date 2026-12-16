@@ -35,6 +35,12 @@ Decided 2026-09-09 (ADR-011). Rejected alternatives were Study, Library, Atelier
 | **Card** | A Binder item shown on the Corkboard (title + synopsis) | index card |
 | **Corkboard** | Card grid view of a Binder level | board |
 | **Outliner** | Table view of a Binder with metadata columns | grid |
+| **Desk** | The planning Layout: one Project laid out through a Lens, with the Browser and the Context panel beside it | dashboard, planner |
+| **Page** | The writing Layout: the open Note and nothing else | editor view |
+| **Lens** *(proposed)* | One of the Desk's arrangements of a Project: Whiteboard, Corkboard, Threads, Appearances, Outliner | view (a View is a saved query), tab, mode |
+| **Whiteboard** | A freeform canvas of Ideas, Note cards, links and Frames; one `.svg` in a Project's `whiteboards/` folder | board, canvas, map |
+| **Idea** *(proposed)* | A card on a Whiteboard that is not a Note | sticky, note, node |
+| **Frame** *(proposed)* | A named region of a Whiteboard that moves with what stands in it | group, section |
 | **View** | A saved query shown as a table: one row per Note, one column per property (`.aml/views/`) | database, base, smart folder, saved search |
 | **Thread** | A plot thread: a strand of a story that Notes in a Project advance, named in their `threads:` | plotline, storyline, arc |
 | **Lane** | A Thread's row on the Threads screen | swimlane, track |
@@ -79,5 +85,6 @@ Decided 2026-09-09 (ADR-011). Rejected alternatives were Study, Library, Atelier
     assets/             images for this project
     research/           PDFs, images, clips
     bible/              the Story bible, when the manifest names it (`bible:`); not in the Binder
+    whiteboards/        the Project's Whiteboards, one `.svg` each; reserved, and not in the Binder
     *.md
 ```

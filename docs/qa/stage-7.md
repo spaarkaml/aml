@@ -40,3 +40,11 @@ WP-7.3 (link graph, §1–§9) and WP-7.1 (diagrams, §10–§18) are built. Rec
 | 24 | *(WP-5.11)* In a note, insert a diagram; place four cards without re-picking the tool, typing each label as you go; link them; drag one and press ⌘Z once | Each card is labelled by typing straight after placing it; one ⌘Z puts the dragged card back and nothing else. On the trackpad, two fingers pan and a pinch zooms | ☐ |
 | 25 | *(WP-5.11)* With unsaved changes in the diagram, press Escape, then click outside it | Both ask before discarding, and *Keep editing* keeps everything. A diagram saved by 0.6.0 opens and looks exactly as it did | ☐ |
 | 26 | *(WP-5.11)* From the Overview, capture three thoughts in a row, then open today's note | Three list items at the end of it, the caret after them; you never left the Overview while capturing | ☐ |
+| 27 | *(WP-7.7)* On a Whiteboard in the real Mac app: pinch, two-finger scroll, Space-drag; leave and come back | It zooms at the pointer and pans smoothly; it is where you left it | ☐ |
+| 28 | *(WP-7.7)* Place two notes and four ideas, link them, name a link, draw a Frame round three and drag it | The three move with the Frame; links stay attached; each ⌘Z takes back one thing | ☐ |
+| 29 | *(WP-7.7)* *Make a Note* from an idea with three lines | A document in the part you chose, named from the first line, the rest its synopsis; the card keeps its place and links | ☐ |
+| 30 | *(WP-7.7)* Rename a note that has a card, then move it to another part | The card follows both times | ☐ |
+| 31 | *(WP-7.7)* Draw something and press ⌘Q within half a second; open AML again | It is there | ☐ |
+| 32 | *(WP-7.7)* Open the Project's `whiteboards` folder in Finder and the `.svg` in a browser | An ordinary picture with everything on it | ☐ |
+| 33 | *(WP-7.7)* Open the same Whiteboard on the PC, change it there, then change it here before it syncs | It says it was changed somewhere else, or a conflict appears under Conflicts; nothing is written over without asking | ☐ |
+| 34 | *(WP-7.7)* On the Desk drag a document from the Binder on to the Whiteboard (Mac and Windows) | Its card is where you let go | ☐ |

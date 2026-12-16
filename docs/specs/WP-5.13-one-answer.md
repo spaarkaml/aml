@@ -109,3 +109,11 @@ corpus and some 120 adversarial snippets (185 texts; 2 differed at the end):
   Desk (WP-5.12).
 - Name-first for ⌘N and Templates [M3]: today a new note is `Untitled` and names itself from
   its `#` title (WP-3.12), which was asked for; changing it is his call.
+
+## As built (2026-12-16)
+As above, with the parts that had to wait for the Desk done there: Type in place of Label, and
+the Outliner as the one table of a Project's documents. Two faults found while joining them,
+both in 0.6.1: text half typed in the Context panel could be saved into the next note opened
+(fields are now keyed by the note), and editing one property re-emitted the whole front matter
+(it is now patched line by line, `patchYaml`). Nothing about Boundings changed, by Bryce's
+instruction, except that every note is offered them again.

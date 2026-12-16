@@ -115,6 +115,13 @@ saved as you go, whose cards can be the Project's own Notes.
 - [ ] `pnpm check` green; `pnpm e2e` green (`e2e/whiteboard.spec.ts`).
 - [ ] **Gate 7:** rows added to `docs/qa/stage-7.md`.
 
+## As built (2026-12-16)
+As above, then moved inside the Desk the same day (WP-5.12 A): the Whiteboard is a Lens, not a
+screen; its name, *New*, rename and Move to Trash are one menu in the path bar; and an idea, a
+link or a Frame is described in the Context panel. With nothing selected, typing goes to the
+Desk's capture field; with a card selected it starts an idea under that card. Trackpad
+gestures and Windows are for `docs/qa/stage-7.md` §27–§34.
+
 ## Not in this work package
 The Desk's lens, capture field and drag from the Browser (WP-5.12 phase 5); a Folio-level
 Whiteboard; giving a link between two Notes a meaning (`next:`, `requires:`, a `[[Link]]`) —

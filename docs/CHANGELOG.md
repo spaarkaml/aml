@@ -4,7 +4,36 @@ All notable changes. Format: one entry per work package.
 
 ## Unreleased
 
-- **Boundings are offered for every note again.** 0.6.1 stopped offering them for a Project's notes and Daily notes; a Bounding is a theme a note has, not a place it is kept, so any note can be given any Bounding. "Not now" is still remembered.
+### WP-5.12 — The Desk (2026-12-16)
+One page for planning. **⇧⌘L** goes between the Desk, where you plan, and the Page, where you write; the Page, Focus, Typewriter and Zen are as they were.
+
+- **One Project, five ways of looking at it.** The Desk shows your Project as a Whiteboard, a Corkboard, Threads, Appearances or an Outliner, on **⌘1** to **⌘5**. What you select in one is still selected in the next.
+- **One click selects, two open.** Select a card and the Context panel shows everything about it: synopsis, status, type, threads, who is in it, and its text. Select several and change them all at once. The arrow keys move between cards, ⌘↩ opens the one selected.
+- **Write without leaving.** The selected note's text is in the Context panel and is the real editor. **Space** widens it over the Desk (Peek); Space or Escape puts it back. Open the note on the Page and your caret and undo come with you.
+- **Capture an idea from anywhere on the Desk.** Start typing with nothing selected, or press **⇧⌘N**. Return adds the idea to your Whiteboard; Tab adds it and links the next one from it.
+- **The Outliner**: the whole book as a table, with a column for each property you use. Edit any cell, sort, filter, total, and move rows with ⌥ and the arrow keys.
+- **The Browser on the Desk** has the Binder, the story bible, your Whiteboards and your Views in sections that fold, with a find field. On the Page the Binder now sits above the rest of the Folio, not in place of it.
+
+### WP-7.7 — The Whiteboard (2026-12-16)
+- **A freeform canvas for a Project.** Put down ideas, link them, name the links, gather them in frames, and place your notes beside them as cards. It saves itself.
+- **An idea becomes a note** when you are ready: *Make a Note* turns its first line into the title and the rest into the synopsis, and the card stays where it is with its links.
+- **A note's card is the note.** Its title, type and synopsis are read from the note, and renaming or moving the note keeps the card.
+- Drag notes in from the Binder. Pinch or scroll to move around; each Whiteboard remembers where you were.
+- Each one is an ordinary `.svg` in the Project's `whiteboards` folder, so it syncs and opens anywhere.
+
+### WP-5.13 — One answer (2026-12-16)
+Places where two features gave different answers, or asked for the same thing twice.
+
+- **Type in place of Label.** A card's colour comes from its Type, Status or nothing. A `label:` already in a note stays in the file and shows under Properties.
+- **One word count**, worked out the same way everywhere.
+- **Each property is edited in one place** in the Context panel, not two or three.
+- **The link graph** shows a Project's notes together when they have no Bounding of their own.
+- **Boundings are offered for every note again.** 0.6.1 stopped offering them for a Project's notes and Daily notes. Any note can be given any Bounding. "Not now" is still remembered.
+
+**Fixes**
+- **Editing one property no longer rewrites the others.** Comments, quoting and numbers such as `007` are kept exactly as typed, and front matter AML could not read is never replaced.
+- **Something half typed in the Context panel** could be saved into the next note you opened. It now stays with the note it was typed in.
+- Unsaved work is written before AML leaves a Folio.
 
 ## 0.6.1 — 2026-12-16
 

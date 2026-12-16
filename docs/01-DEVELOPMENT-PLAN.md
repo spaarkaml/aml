@@ -162,14 +162,16 @@ Roughly 80–95 AI sessions. Stages 2 and 3 can overlap; 6 and 7 can overlap.
 | 5.1 | Project manifest (ADR-004): create Project, Binder order/tree, include-in-compile, per-item metadata synced with front matter — *done 2026-09-12* |
 | 5.2 | Binder panel (replaces Browser inside a Project): drag reorder/nest, parts/chapters, split-at-cursor; **Project tabs** appear in the top bar — *done 2026-09-12* |
 | 5.3 | Corkboard: card grid, synopsis in place, colour by label/status, reorder — *done 2026-09-12* |
-| 5.4 | Outliner: configurable columns, inline edit, sort/filter, totals |
+| 5.4 | ~~Outliner: configurable columns, inline edit, sort/filter, totals~~ **done 2026-12-16 as a Lens of the Desk (WP-5.12 C)** |
 | 5.5 | Stitch: multiple notes as one continuous editor; writes back per file; separators |
 | 5.6 | Research panel: `research/` browser; PDF viewer with page-referenced quote copy (Q20); images; web clip |
 | 5.7 | Split view and Layouts: pin any panel, save/switch named Layouts, per device |
 | 5.8 | Project dashboard — *done 2026-09-12* |
 | 5.9 | ~~**The story bible**: characters, places, factions and items as Types beside the manuscript, kept out of the Binder; **Appearances** read from the manuscript's own text by name and alias, as a grid of bible notes against chapters~~ **done 2026-12-15, by request** |
 | 5.10 | ~~**Plot threads**: a `threads:` list on a document, lane order in the manifest, and a Threads screen — lanes by thread, columns by part, with presence and longest gap per thread~~ **done 2026-12-15, by request** |
-| 5.11 | ~~**Planning flow**: one rule for adding (name first, in place, never navigate) across the Binder, Corkboard, Threads, Appearances and Views; screens in Back/Forward with shortcuts; a Project section in the Context panel; a brainstormed list turned into notes; capture from the Overview; diagram editor that asks before discarding, undoes one gesture at a time and takes cards quickly~~ **done 2026-12-16, after a UX audit of the planning surfaces**. The Board and the Desk follow as 0.7.0 |
+| 5.11 | ~~**Planning flow**: one rule for adding (name first, in place, never navigate) across the Binder, Corkboard, Threads, Appearances and Views; screens in Back/Forward with shortcuts; a Project section in the Context panel; a brainstormed list turned into notes; capture from the Overview; diagram editor that asks before discarding, undoes one gesture at a time and takes cards quickly~~ **done 2026-12-16, after a UX audit of the planning surfaces**. The Whiteboard and the Desk follow as 0.7.0 |
+| 5.12 | ~~**The Desk**: one planning page for a Project — Whiteboard, Corkboard, Threads, Appearances and Outliner as Lenses over one selection, with the Browser and the selected Note's facts and text beside it; capture to a Whiteboard from any of them; ⇧⌘L between it and the Page~~ **done 2026-12-16, by request** |
+| 5.13 | ~~**One answer**: the features an audit found answering the same question differently — one word count, one place to edit a property, Type in place of Label, Projects in the link graph where there is no Bounding~~ **done 2026-12-16**; the audit is `docs/audits/2026-12-16-feature-overlap.md` |
 
 ### Quality Gate 5
 - [ ] Recreate a real manuscript as a Project; reorder in Corkboard → Binder/file order agree; Outliner totals match
@@ -212,6 +214,7 @@ Roughly 80–95 AI sessions. Stages 2 and 3 can overlap; 6 and 7 can overlap.
 | 7.4 | Grammar via LanguageTool on the NAS (Docker), AU English — if Q21 = yes |
 | 7.5 | Template scripting — only if wanted |
 | 7.6 | ~~**Views**: a saved query shown as a table over front matter — columns from the properties the matches carry, sort, cell edits written to the note; stored one file per View in `.aml/views/`~~ **done 2026-12-15, by request**. A one-line addition to ADR-004 is proposed in the spec and waits on Bryce |
+| 7.7 | ~~**The Whiteboard**: a freeform canvas of Ideas, Note cards, links and Frames, one `.svg` per Whiteboard in a Project's `whiteboards/` folder, saving itself~~ **done 2026-12-16, by request** |
 
 Removed from v1 by your answers: real-time or review collaboration (Q2 = single author), Scrivener importer (Q5 = none to import). Both are in `BACKLOG.md`.
 

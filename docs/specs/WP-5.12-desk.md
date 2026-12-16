@@ -188,6 +188,23 @@ place has the centre is `navigation/screens.ts` and `desk/shown.ts`.
 - [ ] `pnpm check` green; `pnpm e2e` green.
 - [ ] **Gate 5:** rows added to `docs/qa/stage-5.md`.
 
+## As built (2026-12-16)
+All five phases, in three pieces merged together. Where it differs from the above:
+- **Tab in the capture field** adds what is typed and links the *next* idea from it. Tab on an
+  empty field links the next from the selected card. (As first written, Tab linked from the
+  selected card, which could not make a chain without the mouse.)
+- **A Whiteboard is not closed by leaving it**, only saved. It is the Desk's first Lens, so
+  there is no Whiteboard screen: ⌘1 is the Whiteboard and the Corkboard is ⌘2.
+- **Space is the pan while the keyboard is on the canvas**; Peek there is its button.
+- **The Boundings tab stays** in the Browser in both Layouts, though the mockup dropped it.
+- **The compact text hides the note's own "Properties" button**: Properties is a section of the
+  same panel.
+- **Label**: the Corkboard, Binder and Context panel no longer show or set it. The Rust
+  command can still write one and the field is still read; nothing in the app uses either.
+- Not built: a word count beside the Text heading; ⇧-arrows to extend on the Whiteboard.
+- Only run in Chromium: drag from the Binder to the canvas, Space after clicking a button, and
+  the panel's menus want a look in the real Mac app (`docs/qa/stage-5.md` §24–§33).
+
 ## Not in this work package
 The Folio-level Desk and the Map lens; two lenses side by side; Layouts you assemble yourself
 (WP-5.7); tabs on the Desk; Flow.
