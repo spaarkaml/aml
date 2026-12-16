@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Icon } from "@/app/icons";
 import { useEditorStore } from "@/features/editor/store";
+import { binderShows } from "@/features/project/project";
 import { useProjectStore } from "@/features/project/store";
 import { useTabsStore } from "@/features/tabs/store";
 import { useTypesStore } from "@/features/types/store";
@@ -26,6 +27,9 @@ interface Menu {
 }
 
 const DRAG_TYPE = "application/x-aml-path";
+
+const inBinder = (project: Parameters<typeof binderShows>[0] | null, path: string) =>
+  project !== null && binderShows(project, path);
 
 /**
  * The Folio Browser: the note tree with create / rename / move / trash, expanded state per
@@ -116,7 +120,11 @@ function Node({ node, depth, openMenu }: NodeProps) {
   const isFolder = node.kind === "folder";
   const expanded = useBrowserStore((s) => s.isExpanded(node.path, depth));
   const toggle = useBrowserStore((s) => s.toggle);
-  const renaming = useBrowserStore((s) => s.renaming === node.path);
+  // With a Project entered the Binder sits above this tree, and a note that has a row there is
+  // named there: one name field per note.
+  const renaming = useBrowserStore(
+    (s) => s.renaming === node.path && !inBinder(useProjectStore.getState().project, node.path),
+  );
   const startRename = useBrowserStore((s) => s.startRename);
   const openTab = useTabsStore((s) => s.open);
   const current = useEditorStore((s) => s.path === node.path);

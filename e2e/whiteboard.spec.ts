@@ -59,10 +59,9 @@ function lines(svg: string, record: string): string[] {
     .filter((line) => line.startsWith(record));
 }
 
-/** A new Whiteboard in The Salt Road, named in place from the Binder's own button. */
+/** A new Whiteboard in The Salt Road, named in place from the Browser's Whiteboards section. */
 async function newWhiteboard(page: Page, name: string) {
-  await page.getByTestId("open-whiteboards").click();
-  await page.getByRole("menuitem", { name: "New Whiteboard…" }).click();
+  await page.getByTestId("whiteboard-new").click();
   await page.getByTestId("whiteboard-name-field").fill(name);
   await page.getByTestId("whiteboard-name-field").press("Enter");
   await expect(page.getByTestId("whiteboard-name")).toHaveText(name);
@@ -235,8 +234,7 @@ test("a document on a Whiteboard says what the Note says, and keeps its card thr
   await expect
     .poll(async () => (await mockNotes(page))["The Salt Road/part one/01 Arrival.md"])
     .toContain("synopsis: She arrives after dark.");
-  await page.getByTestId("open-whiteboards").click();
-  await page.getByRole("menuitem", { name: "Plot" }).click();
+  await page.getByTestId("whiteboard-row-Plot").click();
   await expect(stage).toContainText("She arrives after dark.");
   await expect.poll(() => fileOf(page, "Plot")).toContain('sub="She arrives after dark."');
 

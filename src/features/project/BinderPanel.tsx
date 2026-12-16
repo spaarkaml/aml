@@ -34,7 +34,17 @@ interface Adding {
  * the same Project the lens is showing, so a row selects — ⇧ or ⌘ for several, the arrow
  * keys to move — and a double-click opens.
  */
-export function BinderPanel() {
+interface BinderProps {
+  /** The Browser's find: only what is named so. */
+  filter?: string;
+  /**
+   * The Folio tree is shown beside the Binder, so a name asked for that is not one of its rows
+   * is on a row of that tree and is not to be abandoned here.
+   */
+  folioBelow?: boolean;
+}
+
+export function BinderPanel({ filter = "", folioBelow = false }: BinderProps) {
   const project = useProjectStore((s) => s.project);
   const desk = useDeskShown();
   const leave = useProjectStore((s) => s.leave);
@@ -54,7 +64,19 @@ export function BinderPanel() {
   // is drawn at once all the same: the name field on it has to have the caret before the
   // editor opening behind it looks for somewhere to put its own, and a re-read is a round
   // trip too late for that.
-  const rows = project && renaming ? binderWith(project, renaming) : (project?.binder ?? []);
+  const all = project && renaming ? binderWith(project, renaming) : (project?.binder ?? []);
+  // The Browser's find (WP-5.12) narrows the list to what is named so; a part stays while
+  // anything in it is.
+  const query = filter.trim().toLowerCase();
+  const named = (name: string) => name.toLowerCase().includes(query);
+  const rows = query
+    ? all.filter(
+        (item) =>
+          named(item.name) ||
+          (item.kind === "folder" &&
+            all.some((i) => i.rel !== item.rel && isWithinRel(i.rel, item.rel) && named(i.name))),
+      )
+    : all;
   const shown = renaming !== null && rows.some((i) => i.path === renaming);
   const known = renaming !== null && !!project?.binder.some((i) => i.path === renaming);
   const projectPath = project?.path ?? null;
@@ -68,12 +90,12 @@ export function BinderPanel() {
       // is nowhere for the field to be. A rename left asked-for and never shown would
       // otherwise wait for ever, and hold the note's auto-title back with it (WP-3.12).
       const now = useProjectStore.getState().project;
-      if (!now?.binder.some((i) => i.path === renaming)) startRename(null);
+      if (!folioBelow && !now?.binder.some((i) => i.path === renaming)) startRename(null);
     })();
     return () => {
       stale = true;
     };
-  }, [renaming, known, shown, projectPath, refresh, startRename]);
+  }, [renaming, known, shown, projectPath, refresh, startRename, folioBelow]);
 
   if (!project) return null;
 
@@ -155,30 +177,27 @@ export function BinderPanel() {
           + Part
         </button>
       </div>
-      {/* The ways to the Desk's lenses, from the Page. On the Desk the lens control in the
-          top bar is that, and a second set here would be a second thing to keep in step. */}
-      <div className={styles.toolbar}>
-        {desk ? null : (
-          <>
-            <button
-              type="button"
-              onClick={() => void goToScreen("corkboard")}
-              data-testid="open-corkboard"
-            >
-              Corkboard
-            </button>
-            <button
-              type="button"
-              onClick={() => void goToScreen("threads")}
-              data-testid="open-threads"
-            >
-              Threads
-            </button>
-          </>
-        )}
-        {/* Nothing is seeded (WP-5.9): until a story bible is asked for, this is where to ask. */}
-        {project.bible ? (
-          desk ? null : (
+      {/* The ways to the Desk's lenses, from the Page. On the Desk this row is gone: the lens
+          control in the top bar is the lenses, and the Browser's own sections are the story
+          bible and the Whiteboards (WP-5.12). */}
+      {desk ? null : (
+        <div className={styles.toolbar}>
+          <button
+            type="button"
+            onClick={() => void goToScreen("corkboard")}
+            data-testid="open-corkboard"
+          >
+            Corkboard
+          </button>
+          <button
+            type="button"
+            onClick={() => void goToScreen("threads")}
+            data-testid="open-threads"
+          >
+            Threads
+          </button>
+          {/* Nothing is seeded (WP-5.9): until a story bible is asked for, this is where to ask. */}
+          {project.bible ? (
             <button
               type="button"
               onClick={() => void goToScreen("appearances")}
@@ -186,23 +205,25 @@ export function BinderPanel() {
             >
               Appearances
             </button>
-          )
-        ) : (
-          <button
-            type="button"
-            onClick={() => void addBible()}
-            title="Characters, places, factions and items as notes beside the manuscript, and where each turns up in it"
-            data-testid="binder-bible-add"
-          >
-            + Story Bible
-          </button>
-        )}
-        <WhiteboardsButton project={project.path} />
-      </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void addBible()}
+              title="Characters, places, factions and items as notes beside the manuscript, and where each turns up in it"
+              data-testid="binder-bible-add"
+            >
+              + Story Bible
+            </button>
+          )}
+          <WhiteboardsButton project={project.path} />
+        </div>
+      )}
 
       {rows.length === 0 && !adding ? (
         <p className={styles.empty}>
-          Nothing in this Project yet. Add a document, or drop notes into its folder.
+          {query
+            ? "Nothing in the Binder is named that."
+            : "Nothing in this Project yet. Add a document, or drop notes into its folder."}
         </p>
       ) : (
         <ul

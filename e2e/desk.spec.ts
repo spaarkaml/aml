@@ -354,10 +354,9 @@ test("a card's own fields and its card menu write the selected Note through the 
   expect((await mockNotes(page))[ROAD]).toMatch(/threads:\s*\n\s+- Romance/);
 });
 
-/** Opens the Project's Whiteboards menu and makes one. */
+/** Makes a Whiteboard from the Browser's Whiteboards section. */
 async function newWhiteboard(page: Page, name: string) {
-  await page.getByTestId("open-whiteboards").click();
-  await page.getByRole("menuitem", { name: "New Whiteboard…" }).click();
+  await page.getByTestId("whiteboard-new").click();
   await page.getByTestId("whiteboard-name-field").fill(name);
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("whiteboard-panel")).toBeFocused();
@@ -386,8 +385,7 @@ test("a Whiteboard opened over the Desk stays open while the selection loads beh
   // Selected and left at once: the Note reaches the editor after the Whiteboard has opened,
   // and arriving there is not somebody opening a note.
   await title(page, ARRIVAL_REL).click();
-  await page.getByTestId("open-whiteboards").click();
-  await page.getByRole("menuitem", { name: "Plot" }).click();
+  await page.getByTestId("whiteboard-row-Plot").click();
   await page.waitForTimeout(500);
   await expect(page.getByTestId("whiteboard-screen")).toBeVisible();
 
@@ -396,8 +394,7 @@ test("a Whiteboard opened over the Desk stays open while the selection loads beh
   expect(await selectedRefs(page)).toEqual([`note:${ARRIVAL}`]);
 
   // A note gone to from the Whiteboard is on the Page, with nothing waiting in front of it.
-  await page.getByTestId("open-whiteboards").click();
-  await page.getByRole("menuitem", { name: "Plot" }).click();
+  await page.getByTestId("whiteboard-row-Plot").click();
   await page.keyboard.press(`${mod}+Shift+l`);
   await expect(page.getByTestId("whiteboard-screen")).toHaveCount(0);
   await expect(layout(page)).toHaveText("Page");

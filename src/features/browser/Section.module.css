@@ -1,0 +1,65 @@
+/* The Browser's folds (WP-5.12): quiet headings over lists, separated by a hairline. */
+.section {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--aml-space-1);
+}
+
+.section + .section {
+  margin-top: var(--aml-space-1);
+  border-top: 1px solid var(--aml-muted);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+}
+
+.toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-15);
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-15);
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  font-weight: var(--aml-weight-semi);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text-3);
+  cursor: default;
+}
+
+.toggle:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text-2);
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  flex: none;
+  font-weight: var(--aml-weight-medium);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+}
+
+.body[hidden] {
+  display: none;
+}

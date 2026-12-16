@@ -117,10 +117,10 @@ test("a character is found wherever the manuscript names her — by title, then 
 });
 
 test("a cast is named in a row without leaving Appearances", async ({ page }) => {
-  // The Binder offers a story bible to a Project that has none, and the lens control the
-  // Appearances lens once it has.
+  // The Browser's Story bible section offers one to a Project that has none, and the lens
+  // control the Appearances lens once it has.
   await expect(page.getByTestId("project-tab-appearances")).toHaveCount(0);
-  await page.getByTestId("binder-bible-add").click();
+  await page.getByTestId("bible-add-browser").click();
   await expect(page.getByTestId("appearances")).toBeVisible();
   await expect(page.getByTestId("binder-bible-add")).toHaveCount(0);
   await expect(page.getByTestId("project-tab-appearances")).toBeVisible();

@@ -351,6 +351,18 @@ export function binderWith(project: Project, path: string): BinderItem[] {
   return [...binder.slice(0, at + 1), item, ...binder.slice(at + 1)];
 }
 
+/**
+ * Whether the Binder has a row for `path`, or will draw one for it (`binderWith`). Where the
+ * Folio tree is beside the Binder (WP-5.12), this is which of the two a rename belongs to:
+ * two name fields for one note would take the focus from each other, and each ends the
+ * rename when it loses it.
+ */
+export function binderShows(project: Project, path: string): boolean {
+  return (
+    project.binder.some((i) => i.path === path) || binderWith(project, path) !== project.binder
+  );
+}
+
 export interface RenamePlan {
   /** The whole Binder, project-relative, with the renamed item under its new path. */
   order: string[];
