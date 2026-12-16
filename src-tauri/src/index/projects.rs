@@ -110,7 +110,11 @@ mod tests {
             "---\nthreads:\n  - 'The debt, and who pays'\n  - Main plot\n---\n",
         )
         .unwrap();
-        std::fs::write(book.join("03.md"), "---\ntype: Scene\n---\n# On no thread\n").unwrap();
+        std::fs::write(
+            book.join("03.md"),
+            "---\ntype: Scene\n---\n# On no thread\n",
+        )
+        .unwrap();
         std::fs::write(
             dir.path().join("Bookish.md"),
             "---\nthreads: [Elsewhere]\n---\n",
