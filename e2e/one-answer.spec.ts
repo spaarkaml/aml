@@ -246,6 +246,6 @@ test("the two lists of where a character is named each say whose answer they are
     "The story bible reads the manuscript for this name and its aliases, spelled and capitalised as they are here.",
   );
   await expect(page.getByTestId("mentions-rule")).toHaveText(
-    "Any note in the Folio that says this note's name without linking to it, capitals or not.",
+    "Any note in the Folio naming this one.",
   );
 });

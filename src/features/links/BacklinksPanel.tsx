@@ -101,7 +101,7 @@ export function BacklinksPanel() {
       {/* A story-bible note's Project section counts by another rule; each says whose answer
           it is (WP-5.13). */}
       <p className={styles.empty} data-testid="mentions-rule">
-        Any note in the Folio that says this note's name without linking to it, capitals or not.
+        Any note in the Folio naming this one.
       </p>
       {mentions.length === 0 ? (
         <p className={styles.empty}>{loading ? "Looking…" : "No unlinked mentions."}</p>
