@@ -188,7 +188,7 @@ test("a View of one Type can gain a note of that Type", async ({ page }) => {
   await expect(page.getByTestId("view-new-row")).toHaveCount(0);
 });
 
-test("the Bounding prompt leaves a Project's notes alone, and stays dismissed", async ({
+test("the Bounding prompt is offered for any note, a Project's included, and stays dismissed", async ({
   page,
 }) => {
   await page.getByTestId("folio-tree").getByText("Inbox", { exact: true }).click();
@@ -196,11 +196,11 @@ test("the Bounding prompt leaves a Project's notes alone, and stays dismissed", 
   await page.getByTestId("bounding-prompt").getByRole("button", { name: "Dismiss" }).click();
   await expect(page.getByTestId("bounding-prompt")).toHaveCount(0);
 
-  // A note in a Project already has somewhere it belongs.
+  // A Bounding is a theme, not a place: a chapter in a Project is offered them like any note.
   await page.getByTestId("folio-tree").getByText("part one").click();
   await page.getByTestId("folio-tree").getByText("01 Arrival").click();
   await expect(page.getByTestId("note-editor").locator("h1")).toHaveText("Arrival");
-  await expect(page.getByTestId("bounding-prompt")).toHaveCount(0);
+  await expect(page.getByTestId("bounding-prompt")).toBeVisible();
 
   // "Not now" used to last until the note was next opened.
   await page.getByRole("tab").filter({ hasText: "Inbox" }).click();
