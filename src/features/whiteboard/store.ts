@@ -114,6 +114,11 @@ export interface WhiteboardState extends Editing<BoardKind> {
   /** Writes now, if there is anything to write. */
   save: () => Promise<boolean>;
   rename: (name: string) => Promise<boolean>;
+  /**
+   * Lets go of the open Whiteboard without writing: the Folio it belonged to is gone, and a
+   * write now would land in whichever Folio is open next.
+   */
+  forget: () => void;
   /** Moves the file to the OS Trash and leaves. */
   trash: () => Promise<void>;
   /** The watcher saw the Folio change: look at the file again. */
@@ -521,6 +526,12 @@ export const useWhiteboardStore = create<WhiteboardState>()((set, get) => {
       set({ path: r.data.path, name: r.data.name, mtime: r.data.mtime, error: null });
       void get().refresh(project);
       return true;
+    },
+
+    forget: () => {
+      cancelSave();
+      refused = null;
+      set(closed());
     },
 
     trash: async () => {

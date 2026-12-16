@@ -150,6 +150,16 @@ impl Folio {
         if abs.parent() != Some(dir.as_path()) {
             return Err(bad());
         }
+        // A link in the way (the folder or the file) could lead anywhere, and the text
+        // check above cannot see where: nothing is read or written through one.
+        let linked = |p: &Path| {
+            fs::symlink_metadata(p)
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(false)
+        };
+        if linked(&dir) || linked(&abs) {
+            return Err(bad());
+        }
         Ok(abs)
     }
 
@@ -320,7 +330,10 @@ impl Folio {
         }
         let mut rewritten = 0;
         for board in self.whiteboards(project)? {
-            let abs = self.whiteboard_at(&board.path)?;
+            // One that cannot be reached (a link, say) is left as it is, and the rest follow.
+            let Ok(abs) = self.whiteboard_at(&board.path) else {
+                continue;
+            };
             // A file that is not text carries no model, and so no cards to follow.
             let Ok(svg) = fs::read_to_string(&abs) else {
                 continue;
@@ -648,6 +661,40 @@ mod tests {
         assert_eq!(files(folio.root()), before);
         assert!(discarded.borrow().is_empty());
         assert!(!outside.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_way_is_never_followed() {
+        let (dir, folio) = folio_with_a_project();
+        let outside = dir.path().parent().unwrap().join("aml-wb-outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.svg"), "secret").unwrap();
+        // The folder is a link to somewhere else.
+        std::os::unix::fs::symlink(&outside, folio.root().join("Book/whiteboards")).unwrap();
+        let path = "Book/whiteboards/secret.svg";
+        assert!(matches!(
+            folio.read_whiteboard(path),
+            Err(FolioError::InvalidPath(_))
+        ));
+        assert!(matches!(
+            folio.write_whiteboard("Book/whiteboards/new.svg", "x", None),
+            Err(FolioError::InvalidPath(_))
+        ));
+        assert!(!outside.join("new.svg").exists());
+        fs::remove_file(folio.root().join("Book/whiteboards")).unwrap();
+        // The file is a link to somewhere else.
+        fs::create_dir_all(folio.root().join("Book/whiteboards")).unwrap();
+        std::os::unix::fs::symlink(outside.join("secret.svg"), folio.root().join(path)).unwrap();
+        assert!(matches!(
+            folio.write_whiteboard(path, "x", Some(1)),
+            Err(FolioError::InvalidPath(_))
+        ));
+        assert_eq!(
+            fs::read_to_string(outside.join("secret.svg")).unwrap(),
+            "secret"
+        );
+        fs::remove_dir_all(&outside).unwrap();
     }
 
     #[test]

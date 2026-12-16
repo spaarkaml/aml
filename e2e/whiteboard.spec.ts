@@ -398,3 +398,63 @@ test("a Whiteboard changed somewhere else is never written over without being as
   await expect.poll(() => fileOf(page, "Shared")).toContain("Mine");
   expect(await fileOf(page, "Shared")).toContain("Theirs");
 });
+
+test("dragging from a card's edge draws a link, and onto empty canvas makes a linked idea there", async ({
+  page,
+}) => {
+  await newWhiteboard(page, "Links");
+  const stage = await page.getByTestId("whiteboard-stage").boundingBox();
+  if (!stage) throw new Error("no stage");
+  await page.mouse.dblclick(stage.x + stage.width / 3, stage.y + stage.height / 3);
+  await page.keyboard.type("Start here");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("diagram-label")).toHaveCount(0);
+
+  const one = await cardAt(page, "n1");
+  const handle = { x: one.x + one.w, y: one.y + one.h / 2 };
+  const target = { x: stage.x + (stage.width * 2) / 3, y: stage.y + (stage.height * 2) / 3 };
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y, { steps: 8 });
+  await page.mouse.up();
+
+  // A second idea stands where the link was let go, open for typing, linked from the first.
+  await expect(page.getByTestId("diagram-label")).toBeFocused();
+  await page.keyboard.type("Then this");
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => lines(await fileOf(page, "Links"), "node").length).toBe(2);
+  const saved = await fileOf(page, "Links");
+  expect(lines(saved, "edge")).toHaveLength(1);
+  expect(lines(saved, "edge")[0]).toContain("from=n1 to=n2");
+  const two = await cardAt(page, "n2");
+  expect(Math.abs(two.x + two.w / 2 - target.x)).toBeLessThan(two.w);
+
+  // Dragging onto a card that is there links to it rather than making another.
+  await page.mouse.dblclick(stage.x + stage.width / 6, stage.y + (stage.height * 5) / 6);
+  await page.keyboard.type("Third");
+  await page.keyboard.press("Escape");
+  const three = await cardAt(page, "n3");
+  await page.mouse.move(three.x + three.w, three.y + three.h / 2);
+  await page.mouse.down();
+  const back = await cardAt(page, "n1");
+  await page.mouse.move(back.x + back.w / 2, back.y + back.h / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => lines(await fileOf(page, "Links"), "edge").length).toBe(2);
+  expect(lines(await fileOf(page, "Links"), "node")).toHaveLength(3);
+});
+
+test("closing the Folio straight after a change still saves it", async ({ page }) => {
+  await newWhiteboard(page, "Quick");
+  const stage = await page.getByTestId("whiteboard-stage").boundingBox();
+  if (!stage) throw new Error("no stage");
+  await page.mouse.dblclick(stage.x + stage.width / 2, stage.y + stage.height / 2);
+  await page.keyboard.type("Last thought");
+  await page.keyboard.press("Escape");
+  // Well inside the autosave pause: nothing has been written yet.
+  expect(await fileOf(page, "Quick")).toBe("");
+  await page.keyboard.press(`${mod}+k`);
+  await page.getByTestId("palette-input").fill("Close Folio");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Open Folio…" })).toBeVisible();
+  expect(await fileOf(page, "Quick")).toContain("Last thought");
+});

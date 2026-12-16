@@ -5,7 +5,7 @@
  */
 
 import { commandRegistry } from "@/features/commands/registry";
-import { renameFollowers, useFolioStore } from "@/features/folio/store";
+import { beforeLeavingFolio, renameFollowers, useFolioStore } from "@/features/folio/store";
 import { projectOf, useProjectStore } from "@/features/project/store";
 import { useTypesStore } from "@/features/types/store";
 import { commands, events } from "@/ipc";
@@ -117,15 +117,22 @@ export function watchWhiteboards(): () => void {
   });
   const offTree = useFolioStore.subscribe((state, prev) => {
     if (state.tree !== prev.tree) syncFacts();
-    // Another Folio: nothing of the last one's is open in it.
-    if (state.folio?.root !== prev.folio?.root)
+    // Another Folio: nothing of the last one's is open in it, and nothing of it may be
+    // written there. (It was saved on the way out, by `leave` below.)
+    if (state.folio?.root !== prev.folio?.root) {
+      useWhiteboardStore.getState().forget();
       useWhiteboardStore.setState({ list: [], listOf: null });
+    }
   });
   const offTypes = useTypesStore.subscribe((state, prev) => {
     if (state.list !== prev.list || state.byNote !== prev.byNote) syncFacts();
   });
 
   renameFollowers.push(followRename);
+  const leave = async () => {
+    await useWhiteboardStore.getState().close();
+  };
+  beforeLeavingFolio.push(leave);
 
   // The watcher reports every change under the Folio, a Whiteboard's `.svg` among them.
   let unlisten: (() => void) | null = null;
@@ -151,6 +158,8 @@ export function watchWhiteboards(): () => void {
     offTypes();
     const at = renameFollowers.indexOf(followRename);
     if (at !== -1) renameFollowers.splice(at, 1);
+    const left = beforeLeavingFolio.indexOf(leave);
+    if (left !== -1) beforeLeavingFolio.splice(left, 1);
     unregister?.();
     unregister = null;
   };

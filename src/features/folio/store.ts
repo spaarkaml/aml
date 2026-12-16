@@ -98,6 +98,16 @@ function browserShowsRename(): boolean {
 export type RenameFollower = (from: string, to: string) => Promise<(() => Promise<void>) | null>;
 export const renameFollowers: RenameFollower[] = [];
 
+/**
+ * Things that save themselves and so must be written out before the Folio they belong to is
+ * closed or another one is opened (a Whiteboard's last change is under a second old when it
+ * happens). They register themselves, as rename followers do.
+ */
+export const beforeLeavingFolio: Array<() => Promise<unknown>> = [];
+async function leaveFolio(): Promise<void> {
+  await Promise.all(beforeLeavingFolio.map((leave) => leave()));
+}
+
 export const useFolioStore = create<FolioState>((set, get) => ({
   folio: null,
   tree: [],
@@ -125,6 +135,7 @@ export const useFolioStore = create<FolioState>((set, get) => ({
   },
 
   openPath: async (path) => {
+    await leaveFolio();
     set({ busy: true, error: null, pendingCreate: null });
     const r = await commands.folioOpen(path);
     if (r.status === "error") {
@@ -141,6 +152,7 @@ export const useFolioStore = create<FolioState>((set, get) => ({
   },
 
   createAt: async (path, name) => {
+    await leaveFolio();
     set({ busy: true, error: null, pendingCreate: null });
     const r = await commands.folioCreate(path, name ?? null);
     if (r.status === "error") {
@@ -173,6 +185,7 @@ export const useFolioStore = create<FolioState>((set, get) => ({
   },
 
   close: async () => {
+    await leaveFolio();
     await commands.folioClose();
     set({ folio: null, tree: [] });
   },
