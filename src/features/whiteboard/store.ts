@@ -685,8 +685,8 @@ export const useWhiteboardStore = create<WhiteboardState>()((set, get) => {
       const ref = doc.nodes.find((n) => n.id === id)?.ref;
       // A Note that is gone cannot be gone to; the card says so and that is all.
       if (!project || ref === undefined || (facts && !facts.has(ref))) return;
+      // Going to the Note is what leaves the Desk for the Page; the Whiteboard stays as it is.
       openNote(`${project}/${ref}`);
-      void get().close();
     },
 
     addFrame: () => {

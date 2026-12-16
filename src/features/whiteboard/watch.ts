@@ -6,6 +6,7 @@
 
 import { commandRegistry } from "@/features/commands/registry";
 import { beforeLeavingFolio, renameFollowers, useFolioStore } from "@/features/folio/store";
+import { newWhiteboard, showWhiteboard } from "@/features/navigation/screens";
 import { projectOf, useProjectStore } from "@/features/project/store";
 import { useTypesStore } from "@/features/types/store";
 import { commands, events } from "@/ipc";
@@ -17,7 +18,7 @@ let unregister: (() => void) | null = null;
 
 /**
  * *New Whiteboard* and "Open Whiteboard: Act two" for the Project you are in. They have no
- * shortcuts: a Whiteboard is somewhere you go on purpose.
+ * shortcuts: a Whiteboard is somewhere you go on purpose — the Desk at its lens, from anywhere.
  */
 function syncCommands(): void {
   unregister?.();
@@ -30,13 +31,13 @@ function syncCommands(): void {
       id: "whiteboard.new",
       title: "New Whiteboard",
       group: "Whiteboard",
-      run: () => void useWhiteboardStore.getState().begin(project),
+      run: () => void newWhiteboard(project),
     },
     ...(listOf === project ? list : []).map((w) => ({
       id: `whiteboard.open.${w.path}`,
       title: `Open Whiteboard: ${w.name}`,
       group: "Whiteboard",
-      run: () => void useWhiteboardStore.getState().open(w.path),
+      run: () => void showWhiteboard(w.path),
     })),
   );
 }

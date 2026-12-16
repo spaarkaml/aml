@@ -2,8 +2,8 @@ import { create } from "zustand";
 import { commandRegistry } from "@/features/commands/registry";
 import { noteRef, notesIn, onlyNote } from "@/features/desk/selection";
 import { deskShown } from "@/features/desk/shown";
-import { useDeskStore } from "@/features/desk/store";
-import { activeDir } from "@/features/folio/store";
+import { useDeskStore, whiteboardKey } from "@/features/desk/store";
+import { activeDir, useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
 import { useProjectStore } from "@/features/project/store";
 import { useTabsStore } from "@/features/tabs/store";
@@ -11,6 +11,7 @@ import { useViewsStore } from "@/features/views/store";
 import { useWhiteboardStore } from "@/features/whiteboard/store";
 import { useWritingStore } from "@/features/writing/store";
 import { commands } from "@/ipc";
+import { parentDir } from "@/lib/paths";
 
 /**
  * Screens as places (WP-5.11), and the Desk as one of them (WP-5.12).
@@ -28,9 +29,9 @@ import { commands } from "@/ipc";
  */
 
 export type Place =
-  | { kind: "desk"; project: string; lens: string }
-  | { kind: "view"; id: string }
-  | { kind: "whiteboard"; path: string };
+  // A Whiteboard is the Desk at its lens (WP-5.12 A); `whiteboard` is which file it was showing.
+  | { kind: "desk"; project: string; lens: string; whiteboard?: string }
+  | { kind: "view"; id: string };
 
 interface Step {
   /** The note that was opened from the screen. */
@@ -51,14 +52,23 @@ const onDesk = () => useLayoutStore.getState().layout === "desk";
 
 /** The place that has the centre, if one does. A View is in front of the Desk. */
 export function placeShown(): Place | null {
-  // A Whiteboard (WP-7.7) is in front of everything else that takes the page.
-  const whiteboard = useWhiteboardStore.getState().path;
-  if (whiteboard) return { kind: "whiteboard", path: whiteboard };
   const view = useViewsStore.getState().view;
   if (view) return { kind: "view", id: view.id };
   const project = useProjectStore.getState();
   if (onDesk() && project.current && project.project) {
-    return { kind: "desk", project: project.current, lens: useDeskStore.getState().lens };
+    const lens = useDeskStore.getState().lens;
+    const board = useWhiteboardStore.getState();
+    // The Whiteboard's own lens is that file: going back to it is going back to the file.
+    const whiteboard =
+      lens === "whiteboard" && board.path && board.project === project.current
+        ? board.path
+        : undefined;
+    return {
+      kind: "desk",
+      project: project.current,
+      lens,
+      ...(whiteboard ? { whiteboard } : {}),
+    };
   }
   return null;
 }
@@ -67,7 +77,6 @@ export function placeShown(): Place | null {
 function samePlace(a: Place | null, b: Place | null): boolean {
   if (!a || !b || a.kind !== b.kind) return false;
   if (a.kind === "view" && b.kind === "view") return a.id === b.id;
-  if (a.kind === "whiteboard" && b.kind === "whiteboard") return a.path === b.path;
   if (a.kind === "desk" && b.kind === "desk") return a.project === b.project;
   return false;
 }
@@ -85,8 +94,9 @@ export function newNoteDir(): string {
 
 /** Leaves whichever places have the centre — there can be one over another — for the Page. */
 export function closeScreens(): void {
-  // It saves first, and stays if it may not be let go of (a file that changed underneath it).
-  void useWhiteboardStore.getState().close();
+  // A Whiteboard is not closed by going to a note — it is the Desk's, and is as you left it
+  // when you come back — but what is unsaved is written now, not in a moment.
+  void useWhiteboardStore.getState().save();
   if (useViewsStore.getState().view) useViewsStore.getState().close();
   useLayoutStore.getState().setLayout("page");
 }
@@ -112,10 +122,6 @@ export function arriveAt(path: string): void {
 }
 
 async function show(place: Place): Promise<void> {
-  if (place.kind === "whiteboard") {
-    await useWhiteboardStore.getState().open(place.path);
-    return;
-  }
   if (place.kind === "view") {
     await useViewsStore.getState().open(place.id);
     return;
@@ -127,9 +133,28 @@ async function show(place: Place): Promise<void> {
   }
   // Which lens a Project can show is the Desk's to say: one it cannot is shown as its first.
   useDeskStore.getState().setLens(place.lens);
-  void useWhiteboardStore.getState().close();
   useViewsStore.getState().close();
   useLayoutStore.getState().setLayout("desk");
+  if (place.whiteboard) {
+    const root = useFolioStore.getState().folio?.root;
+    useDeskStore.getState().setWhiteboard(whiteboardKey(root, place.project), place.whiteboard);
+    await useWhiteboardStore.getState().open(place.whiteboard);
+  }
+}
+
+/**
+ * Shows the Whiteboard at `path` on the Desk, from wherever you are (*Open Whiteboard: …*).
+ * It is the Desk at that lens, showing that file; which file is remembered per device.
+ */
+export async function showWhiteboard(path: string): Promise<void> {
+  const project = parentDir(parentDir(path));
+  await show({ kind: "desk", project, lens: "whiteboard", whiteboard: path });
+}
+
+/** *New Whiteboard*, from wherever you are: the Desk at the Whiteboard lens, asking for a name. */
+export async function newWhiteboard(project: string): Promise<void> {
+  await show({ kind: "desk", project, lens: "whiteboard" });
+  await useWhiteboardStore.getState().begin(project);
 }
 
 /** Selects `path` on the Desk and brings its card into view. */
@@ -181,7 +206,6 @@ export async function goToScreen(lens: string): Promise<void> {
   if (!project) {
     // No Project to show: the Desk says so, and offers the ones there are.
     useDeskStore.getState().setLens(lens);
-    void useWhiteboardStore.getState().close();
     useViewsStore.getState().close();
     useLayoutStore.getState().setLayout("desk");
     return;
@@ -308,13 +332,13 @@ export function watchScreens(): () => void {
     closeScreens();
   });
 
-  // Escape closes a Whiteboard or a View, and shows what it was opened over. On the Desk it lets go of the selection, and does nothing more:
-  // the Desk is half of the app, not something in front of the Page to be dismissed.
+  // Escape closes a View, and shows what it was opened over. On the Desk it lets go of the
+  // selection, and does nothing more: the Desk is half of the app, not something in front of
+  // the Page to be dismissed. (A Whiteboard is the Desk's own, and has its Escape in its stage.)
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     if (escapeIsTaken(e.target)) return;
-    if (useWhiteboardStore.getState().path) void useWhiteboardStore.getState().close();
-    else if (useViewsStore.getState().view) useViewsStore.getState().close();
+    if (useViewsStore.getState().view) useViewsStore.getState().close();
     else if (onDesk()) useDeskStore.getState().clear();
   };
   window.addEventListener("keydown", onKey);
@@ -327,11 +351,6 @@ export function watchScreens(): () => void {
     }
   });
 
-  // A View opened from a Whiteboard takes its place: the centre shows one thing.
-  const offViews = useViewsStore.subscribe((state, prev) => {
-    if (state.view && !prev.view) void useWhiteboardStore.getState().close();
-  });
-
   syncProjectCommands();
   const offProjects = useProjectStore.subscribe((state, prev) => {
     if (state.list !== prev.list) syncProjectCommands();
@@ -340,7 +359,6 @@ export function watchScreens(): () => void {
   return () => {
     offTabs();
     offLayout();
-    offViews();
     offProjects();
     unregisterProjects?.();
     unregisterProjects = null;

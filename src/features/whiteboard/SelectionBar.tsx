@@ -10,12 +10,10 @@ import {
 } from "@/features/diagram/model";
 import { only } from "@/features/diagram/selection";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
-import { findNode, useFolioStore } from "@/features/folio/store";
-import { nameFor } from "@/features/project/appearances";
+import { useFolioStore } from "@/features/folio/store";
 import { useProjectStore } from "@/features/project/store";
-import { useTypesStore } from "@/features/types/store";
+import { destinationsFor } from "./destinations";
 import { focusStage } from "./focus";
-import { BIBLE_TYPES, type Destination } from "./notes";
 import { useWhiteboardStore } from "./store";
 import styles from "./Whiteboard.module.css";
 
@@ -28,7 +26,7 @@ function swatchOf(tone: Tone, idea: boolean): string {
   return tone === "yellow" || tone === "orange" ? "var(--aml-text-3)" : TONE_HEX[tone];
 }
 
-function Swatches({
+export function Swatches({
   tones,
   value,
   idea,
@@ -84,38 +82,12 @@ export function SelectionBar() {
   const isIdea = node?.kind === "idea" && !isNote;
   const gone = isNote && facts !== null && !facts.has(node?.ref ?? "");
 
-  // Where a Note made from an idea can go: the top of the Project, any of its parts, or —
-  // when there is a story bible — one of its Types, through that Type's Template.
   const destinations = (): MenuItem[] => {
     if (!node || !project || project.path !== boardProject) return [];
-    const make = (destination: Destination) => () => void s().makeNote(node.id, destination);
-    const items: MenuItem[] = [
-      { label: "A document in the Project", run: make({ kind: "part", rel: "" }) },
-      ...project.binder
-        .filter((item) => item.kind === "folder")
-        .map((item) => ({
-          label: `A document in ${item.rel}`,
-          run: make({ kind: "part", rel: item.rel }),
-        })),
-    ];
-    if (project.bible) {
-      // The Types a story bible starts with, and any other its folder has been given since —
-      // the same ones the Appearances screen offers.
-      const folders = (findNode(tree, project.bible)?.children ?? [])
-        .filter((child) => child.kind === "folder")
-        .map((child) => child.name);
-      const seen = new Set<string>();
-      for (const type of [...BIBLE_TYPES, ...folders]) {
-        if (seen.has(type.toLowerCase())) continue;
-        seen.add(type.toLowerCase());
-        const known = useTypesStore.getState().find(type);
-        items.push({
-          label: `Story bible: ${known?.name ?? nameFor(type)}`,
-          run: make({ kind: "bible", type }),
-        });
-      }
-    }
-    return items;
+    return destinationsFor(project, tree).map(({ label, destination }) => ({
+      label,
+      run: () => void s().makeNote(node.id, destination),
+    }));
   };
 
   return (

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
+import { newWhiteboard, showWhiteboard } from "@/features/navigation/screens";
 import { useWhiteboardStore } from "./store";
 
 /**
  * The way to a Project's Whiteboards from its Binder (WP-7.7): one button, which lists them
- * and offers a new one. It is the whole of what the Binder knows about Whiteboards.
+ * and offers a new one, and takes you to the Desk's Whiteboard lens to see it (WP-5.12 A). It
+ * is the whole of what the Binder knows about Whiteboards.
  */
 export function WhiteboardsButton({ project }: { project: string }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -12,8 +14,8 @@ export function WhiteboardsButton({ project }: { project: string }) {
   const board = () => useWhiteboardStore.getState();
 
   const items: MenuItem[] = [
-    ...(list ?? []).map((w) => ({ label: w.name, run: () => void board().open(w.path) })),
-    { label: "New Whiteboard…", run: () => void board().begin(project) },
+    ...(list ?? []).map((w) => ({ label: w.name, run: () => void showWhiteboard(w.path) })),
+    { label: "New Whiteboard…", run: () => void newWhiteboard(project) },
   ];
 
   return (

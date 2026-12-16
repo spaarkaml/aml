@@ -1,5 +1,6 @@
 import { useLayoutStore } from "@/features/layout/store";
 import { useTabsStore } from "@/features/tabs/store";
+import { watchBoardSelection } from "./boardSync";
 import { onlyNote } from "./selection";
 import { useDeskStore } from "./store";
 
@@ -44,9 +45,12 @@ export function watchDesk(): () => void {
     if (s.layout !== prev.layout) changed();
   });
   changed();
+  // The Whiteboard's selection is the Desk's, and what it last showed is remembered.
+  const offBoard = watchBoardSelection();
   return () => {
     offDesk();
     offLayout();
+    offBoard();
     if (timer) clearTimeout(timer);
   };
 }

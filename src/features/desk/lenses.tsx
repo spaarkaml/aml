@@ -4,6 +4,8 @@ import { ColourBy } from "@/features/project/ColourBy";
 import { Corkboard } from "@/features/project/Corkboard";
 import { ThreadsScreen } from "@/features/project/ThreadsScreen";
 import type { Project } from "@/ipc";
+import { WhiteboardControls } from "./WhiteboardControls";
+import { WhiteboardLens } from "./WhiteboardLens";
 
 /**
  * A lens: one way of laying a Project out in the Desk's centre (WP-5.12).
@@ -29,7 +31,9 @@ export interface Lens {
 }
 
 export const LENSES: Lens[] = [
-  // The Whiteboard goes here, first (WP-7.7); the Outliner goes last.
+  // The Whiteboard is first (WP-5.12 A): it is where capture lands, and what a device that has
+  // never chosen a lens sees. The Outliner goes last.
+  { id: "whiteboard", label: "Whiteboard", Body: WhiteboardLens, Controls: WhiteboardControls },
   { id: "corkboard", label: "Corkboard", Body: Corkboard, Controls: ColourBy },
   { id: "threads", label: "Threads", Body: ThreadsScreen },
   {

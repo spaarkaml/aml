@@ -1,0 +1,114 @@
+/* The capture field (WP-5.12 A): one line at the foot of the centre, in every lens. It sits
+   on a fade so that whatever scrolls under it is not cut in half by a hard edge. */
+.bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-1);
+  padding: var(--aml-space-2) var(--aml-space-6) var(--aml-space-3);
+  background: linear-gradient(to bottom, transparent, var(--aml-bg) var(--aml-space-3));
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  padding: 0 var(--aml-space-3);
+  height: calc(var(--aml-row) + var(--aml-space-2));
+  border-radius: var(--aml-radius-xl);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+  color: var(--aml-text-3);
+}
+
+.row:focus-within {
+  box-shadow: var(--aml-shadow-2);
+  color: var(--aml-text-2);
+}
+
+.field {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: var(--aml-size-md);
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--aml-text);
+}
+
+.field::placeholder {
+  color: var(--aml-text-3);
+}
+
+.keys {
+  flex: 0 0 auto;
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+  white-space: nowrap;
+}
+
+/* What the last capture did, and the one thing the next Tab will do. */
+.say {
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  min-height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-3);
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-2);
+}
+
+.show {
+  padding: 0 var(--aml-space-1);
+  font: inherit;
+  font-size: var(--aml-size-xs);
+  font-weight: var(--aml-weight-medium);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-primary);
+  cursor: default;
+}
+
+.show:hover {
+  background: var(--aml-highlight);
+}
+
+/* A Project with no Whiteboard: the lens is a clear canvas and one sentence. */
+.empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--aml-space-2);
+  padding: var(--aml-space-8);
+  text-align: center;
+  background: var(--aml-bg);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: var(--aml-size-lg);
+  font-weight: var(--aml-weight-semi);
+  color: var(--aml-text);
+}
+
+.emptyNote {
+  max-width: 48ch;
+  margin: 0;
+  font-size: var(--aml-size-md);
+  line-height: 1.5;
+  color: var(--aml-text-2);
+}
+
+.hints {
+  display: flex;
+  gap: var(--aml-space-4);
+  margin-top: var(--aml-space-2);
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+}

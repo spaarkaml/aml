@@ -17,11 +17,20 @@ export type Ref = string;
 export type Selected =
   | { kind: "note"; path: string }
   | { kind: "thread"; name: string }
-  | { kind: "part"; rel: string };
+  | { kind: "part"; rel: string }
+  // What stands on a Whiteboard and is not a Note's card (WP-5.12 A): `<whiteboard path>#<id>`.
+  | { kind: "idea"; whiteboard: string; id: string }
+  | { kind: "link"; whiteboard: string; id: string }
+  | { kind: "frame"; whiteboard: string; id: string };
+
+/** The kinds that live on a Whiteboard. A Note's card on one is the Note's, `note:`. */
+export type OnBoard = "idea" | "link" | "frame";
 
 export const noteRef = (path: string): Ref => `note:${path}`;
 export const threadRef = (name: string): Ref => `thread:${name}`;
 export const partRef = (rel: string): Ref => `part:${rel}`;
+export const boardRef = (kind: OnBoard, whiteboard: string, id: string): Ref =>
+  `${kind}:${whiteboard}#${id}`;
 
 /** What a reference names, or null for one this version does not know. */
 export function parseRef(ref: Ref): Selected | null {
@@ -32,6 +41,18 @@ export function parseRef(ref: Ref): Selected | null {
   if (kind === "note") return { kind, path: rest };
   if (kind === "thread") return { kind, name: rest };
   if (kind === "part") return { kind, rel: rest };
+  if (kind === "idea" || kind === "link" || kind === "frame") {
+    // A Whiteboard's path cannot hold a `#` we would mistake for the id's: the id is the last.
+    const hash = rest.lastIndexOf("#");
+    if (hash <= 0 || hash === rest.length - 1) return null;
+    const whiteboard = rest.slice(0, hash);
+    const id = rest.slice(hash + 1);
+    return kind === "idea"
+      ? { kind: "idea", whiteboard, id }
+      : kind === "link"
+        ? { kind: "link", whiteboard, id }
+        : { kind: "frame", whiteboard, id };
+  }
   return null;
 }
 
@@ -90,4 +111,34 @@ export function threadRenamed(selection: Ref[], from: string, to: string): Ref[]
   return next
     ? selection.map((r) => (r === old ? threadRef(next) : r))
     : selection.filter((r) => r !== old);
+}
+
+/**
+ * The selection after the Whiteboard at `from` was renamed or moved to `to`: what was selected
+ * on it is still selected, on the file's new name.
+ */
+export function whiteboardRenamed(selection: Ref[], from: string, to: string): Ref[] {
+  let changed = false;
+  const next = selection.map((ref) => {
+    const s = parseRef(ref);
+    if (
+      (s?.kind === "idea" || s?.kind === "link" || s?.kind === "frame") &&
+      s.whiteboard === from
+    ) {
+      changed = true;
+      return boardRef(s.kind, to, s.id);
+    }
+    return ref;
+  });
+  return changed ? next : selection;
+}
+
+/** The selection without anything that was on a Whiteboard other than `keep`. */
+export function onlyOnBoard(selection: Ref[], keep: string | null): Ref[] {
+  const kept = selection.filter((ref) => {
+    const s = parseRef(ref);
+    const onBoard = s?.kind === "idea" || s?.kind === "link" || s?.kind === "frame";
+    return !onBoard || s.whiteboard === keep;
+  });
+  return kept.length === selection.length ? selection : kept;
 }
