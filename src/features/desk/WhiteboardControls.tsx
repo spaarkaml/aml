@@ -7,7 +7,10 @@ import { useProjectStore } from "@/features/project/store";
 import { focusStage } from "@/features/whiteboard/focus";
 import { lookingAt, useWhiteboardStore } from "@/features/whiteboard/store";
 import wb from "@/features/whiteboard/Whiteboard.module.css";
+import type { WhiteboardInfo } from "@/ipc";
 import { useWhiteboardUi } from "./whiteboardUi";
+
+const NONE: WhiteboardInfo[] = [];
 
 /**
  * The Whiteboard lens's own controls (WP-5.12 A), in the path bar beside where you are: which
@@ -25,7 +28,7 @@ export function WhiteboardControls() {
   const saving = useWhiteboardStore((s) => s.saving);
   const error = useWhiteboardStore((s) => s.error);
   const tool = useWhiteboardStore((s) => s.tool);
-  const list = useWhiteboardStore((s) => (s.listOf === project ? s.list : []));
+  const list = useWhiteboardStore((s) => (s.listOf === project ? s.list : NONE));
   const picking = useWhiteboardUi((s) => s.picking);
   const setPicking = useWhiteboardUi((s) => s.setPicking);
   const [renaming, setRenaming] = useState(false);

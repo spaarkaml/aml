@@ -48,9 +48,10 @@ export function WhiteboardLens() {
       await useWhiteboardStore.getState().refresh(projectPath);
       const remembered = useDeskStore.getState().whiteboards[whiteboardKey(root, projectPath)];
       const chosen = chooseWhiteboard(useWhiteboardStore.getState().list, remembered);
-      if ("open" in chosen && !useWhiteboardStore.getState().path) {
-        await useWhiteboardStore.getState().open(chosen.open);
-      }
+      // Not if something has happened while the list was being read: a name is being asked for,
+      // or another Whiteboard has been opened.
+      const now = useWhiteboardStore.getState();
+      if ("open" in chosen && !now.path && !now.naming) await now.open(chosen.open);
       asked.current = null;
     })();
   }, [projectPath, open, naming, root]);

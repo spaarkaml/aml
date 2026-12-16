@@ -102,9 +102,12 @@ export function WhiteboardStage() {
     s.placeNote(`${s.project}/${rel}`, at);
   };
 
-  // A Whiteboard that has just opened has the keys: the first thing typed is an idea.
+  // A Whiteboard that has just opened has the keys: the first thing typed is an idea. Unless the
+  // Desk's capture field has them — the first Return there is what made this Whiteboard, and
+  // the next line is being typed into the field.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each Whiteboard opened
   useEffect(() => {
+    if (document.activeElement?.closest("[data-desk-capture]")) return;
     panel.current?.focus();
   }, [path]);
   useEffect(() => {
