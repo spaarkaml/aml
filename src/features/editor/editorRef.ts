@@ -1,10 +1,8 @@
 import type { Editor } from "@tiptap/core";
+import { editorPlace } from "./place";
 
 /** The one live editor instance (single note in WP-1.2; tabs make this a map in WP-1.5). */
 let active: Editor | null = null;
-/** Mounted but out of sight: the Desk has the centre (WP-5.12). */
-let dormant = false;
-
 export function setActiveEditor(editor: Editor | null): void {
   active = editor;
   if (import.meta.env.DEV) {
@@ -15,16 +13,13 @@ export function setActiveEditor(editor: Editor | null): void {
 
 /**
  * The editor in front of the writer, for anything that acts at the caret — a format, an
- * insert, a split, a jump to a heading. Null while the editor is dormant: on the Desk a note
- * is loaded so its properties can be edited, but nothing may type into text nobody can see.
+ * insert, a split, a jump to a heading. Null while the editor has no slot on screen (the Desk
+ * with its Context panel put away): the note is loaded so its properties can be edited, but
+ * nothing may type into text nobody can see. In the Desk's panel the text is on screen, so
+ * the same commands apply to it.
  */
 export function getActiveEditor(): Editor | null {
-  return dormant ? null : active;
-}
-
-/** Says whether the editor is mounted out of sight. Only `NoteEditor` knows. */
-export function setEditorDormant(value: boolean): void {
-  dormant = value;
+  return editorPlace() === null ? null : active;
 }
 
 /** Which reading of which note each editor was made with. */

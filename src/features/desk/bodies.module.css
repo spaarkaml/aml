@@ -54,6 +54,17 @@
   color: var(--aml-text-3);
 }
 
+/* The Note's own text (WP-5.12): the one editor, compact, between its facts and the rest. */
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-1);
+}
+
+.text > .heading {
+  padding: 0 var(--aml-space-3);
+}
+
 .notice {
   margin: 0 var(--aml-space-3);
   padding: var(--aml-space-2);
@@ -297,6 +308,11 @@ button.row:hover {
 
 .action:disabled {
   opacity: 0.4;
+}
+
+.action[aria-pressed="true"] {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
 }
 
 .primary {

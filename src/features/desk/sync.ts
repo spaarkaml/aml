@@ -38,10 +38,15 @@ export function watchDesk(): () => void {
     else timer = setTimeout(apply, SELECT_LOAD_MS);
   };
   const offDesk = useDeskStore.subscribe((s, prev) => {
-    if (s.selection !== prev.selection) changed();
+    if (s.selection === prev.selection) return;
+    // A look at one Note's text ends with the Note: nothing, or several, has no text to show.
+    if (s.peek && onlyNote(s.selection) === null) s.setPeek(false);
+    changed();
   });
   const offLayout = useLayoutStore.subscribe((s, prev) => {
-    if (s.layout !== prev.layout) changed();
+    if (s.layout === prev.layout) return;
+    useDeskStore.getState().setPeek(false);
+    changed();
   });
   changed();
   return () => {

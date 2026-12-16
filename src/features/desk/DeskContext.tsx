@@ -2,6 +2,7 @@ import shell from "@/app/shell/shell.module.css";
 import { commandRegistry, formatShortcut } from "@/features/commands/registry";
 import { ProjectSection } from "@/features/context/ProjectSection";
 import { isBibleNote, positionOf } from "@/features/context/projectContext";
+import { EditorSlot } from "@/features/editor/EditorSlot";
 import { useEditorStore } from "@/features/editor/store";
 import { GoalsSection } from "@/features/goals/GoalsSection";
 import { BacklinksPanel } from "@/features/links/BacklinksPanel";
@@ -17,6 +18,7 @@ import { PartBody } from "./PartBody";
 import { ProjectBody } from "./ProjectBody";
 import { SeveralBody } from "./SeveralBody";
 import { useDeskStore } from "./store";
+import { peekAtText } from "./peek";
 import { ThreadBody } from "./ThreadBody";
 
 const NONE: AppearanceRow[] = [];
@@ -72,6 +74,9 @@ function NoteBody({ project, path }: { project: Project; path: string }) {
   const bible = isBibleNote(project, path);
   const known = bible || positionOf(project, path) !== null;
   const keys = commandRegistry.shortcutOf("desk.open");
+  const peekKeys = commandRegistry.shortcutOf("desk.peek");
+  // Peek puts the facts away and leaves the name and the text.
+  const peek = useDeskStore((s) => s.peek);
 
   return (
     <div className={styles.body} data-testid="note-body" data-path={path}>
@@ -91,23 +96,51 @@ function NoteBody({ project, path }: { project: Project; path: string }) {
 
       {loaded ? (
         <>
-          {known ? <ProjectSection project={project} appearances={appearances} desk /> : null}
-          <details className={shell.section} data-testid="context-properties">
-            <summary className={shell.sectionTitle}>Properties</summary>
-            <PropertiesPanel owned={(fields, open) => shownElsewhere(fields, open, { project })} />
-          </details>
-          <details className={shell.section} data-testid="context-goals">
-            <summary className={shell.sectionTitle}>Goals</summary>
-            <GoalsSection project={project} />
-          </details>
-          <details className={shell.section} data-testid="context-backlinks">
-            <summary className={shell.sectionTitle}>Backlinks</summary>
-            <BacklinksPanel />
-          </details>
+          {known && !peek ? (
+            <ProjectSection project={project} appearances={appearances} desk />
+          ) : null}
+          {/* The one editor, compact (WP-5.12). It is moved here, not made here, so what was
+              typed on the Page is still one undo history with what is typed in this. */}
+          <section className={styles.text} data-testid="context-text" aria-label="Text">
+            <h3 className={styles.heading}>Text</h3>
+            <EditorSlot place="compact" />
+          </section>
+          {peek ? null : (
+            <details className={shell.section} data-testid="context-properties">
+              <summary className={shell.sectionTitle}>Properties</summary>
+              <PropertiesPanel
+                owned={(fields, open) => shownElsewhere(fields, open, { project })}
+              />
+            </details>
+          )}
+          {peek ? null : (
+            <details className={shell.section} data-testid="context-goals">
+              <summary className={shell.sectionTitle}>Goals</summary>
+              <GoalsSection project={project} />
+            </details>
+          )}
+          {peek ? null : (
+            <details className={shell.section} data-testid="context-backlinks">
+              <summary className={shell.sectionTitle}>Backlinks</summary>
+              <BacklinksPanel />
+            </details>
+          )}
         </>
       ) : null}
 
       <div className={styles.foot}>
+        {loaded ? (
+          <button
+            type="button"
+            className={styles.action}
+            aria-pressed={peek}
+            onClick={() => peekAtText(!peek)}
+            data-testid="desk-peek"
+          >
+            Peek
+            {peekKeys ? <span className={styles.keys}>{formatShortcut(peekKeys)}</span> : null}
+          </button>
+        ) : null}
         <button
           type="button"
           className={`${styles.action} ${styles.primary}`}

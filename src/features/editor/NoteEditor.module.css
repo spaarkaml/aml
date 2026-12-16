@@ -13,6 +13,20 @@
   display: none;
 }
 
+/* The compact editor, in the Desk's Context panel (WP-5.12): the panel's width, no page round
+   it, and no scroller of its own — it grows with the text and the panel scrolls. */
+.compact {
+  flex-grow: 0;
+  overflow: visible;
+  align-items: stretch;
+  padding: 0 var(--aml-space-3);
+}
+
+.compact .content,
+.compact .banner {
+  width: 100%;
+}
+
 .content {
   width: min(var(--aml-measure, 70ch), 100%);
 }
@@ -49,6 +63,18 @@
   line-height: var(--aml-leading, 1.65);
   color: var(--aml-text);
   min-height: 60vh;
+}
+
+/* Compact is a column of notes, not a page: interface-sized text and no tall blank page under
+   it. Peek (the panel widened over the centre) brings back the reading size. */
+.compact .prose {
+  font-size: var(--aml-size-lg);
+  min-height: 9em;
+}
+
+:global([data-peek="true"]) .compact .prose {
+  font-size: var(--aml-reading-size);
+  min-height: 24em;
 }
 
 .prose :global(p) {

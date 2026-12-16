@@ -3,6 +3,7 @@ import { openSelected } from "@/features/navigation/screens";
 import { useProjectStore } from "@/features/project/store";
 import { lensesFor, lensFor } from "./lenses";
 import type { Direction } from "./moves";
+import { peekAtText, spaceIsForPeek } from "./peek";
 import { moveSelection } from "./pick";
 import { deskShown } from "./shown";
 import { useDeskStore } from "./store";
@@ -21,6 +22,16 @@ const atLens = () =>
   deskShown() &&
   document.querySelector("[data-desk-lens]") !== null &&
   document.querySelector('[role="menu"], [role="dialog"], [aria-modal="true"]') === null;
+
+/** A field that is not the text: the editor is the one place ⌘↩ means "to the Page". */
+const inPlainField = () => {
+  const el = document.activeElement;
+  return (
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement
+  );
+};
 
 const ARROWS: Array<{ direction: Direction; key: string; label: string }> = [
   { direction: "left", key: "arrowleft", label: "Left" },
@@ -79,8 +90,19 @@ export const DESK_COMMANDS: Command[] = [
     title: "Desk: Open on the Page",
     group: "Desk",
     shortcut: "mod+enter",
-    when: atLens,
+    // Global so that it works from the Note's text in the Context panel, where the caret goes
+    // with it; in any other field ⌘↩ is the field's.
+    global: true,
+    when: () => atLens() && !inPlainField(),
     run: () => openSelected(),
+  },
+  {
+    id: "desk.peek",
+    title: "Desk: Peek at the Text",
+    group: "Desk",
+    shortcut: "space",
+    when: () => atLens() && spaceIsForPeek(),
+    run: () => peekAtText(!useDeskStore.getState().peek),
   },
   {
     id: "desk.clear",

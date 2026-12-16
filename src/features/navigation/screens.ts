@@ -280,6 +280,14 @@ function escapeIsTaken(target: EventTarget | null): boolean {
   return (left.open && !left.pinned) || (right.open && !right.pinned);
 }
 
+/** Takes the keyboard out of the Note's text in the Desk's Context panel; false if it is not there. */
+function leaveText(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement) || !onDesk()) return false;
+  if (!target.isContentEditable || !target.closest('[data-place="compact"]')) return false;
+  target.blur();
+  return true;
+}
+
 /**
  * Starts watching: which place a note was opened from, and Escape. Mounted once, in `App`.
  * Returns the function that stops it.
@@ -308,14 +316,25 @@ export function watchScreens(): () => void {
     closeScreens();
   });
 
-  // Escape closes a Whiteboard or a View, and shows what it was opened over. On the Desk it lets go of the selection, and does nothing more:
+  // Escape closes a Whiteboard or a View, and shows what it was opened over. On the Desk it
+  // works down what there is — the text, then Peek, then the selection — and does nothing more:
   // the Desk is half of the app, not something in front of the Page to be dismissed.
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
+    // The text in the Context panel is a field, and so Escape is its own — except that a
+    // field is no place to be stuck: the first one leaves the text, and the next is the Desk's.
+    if (leaveText(e.target)) {
+      e.preventDefault();
+      return;
+    }
     if (escapeIsTaken(e.target)) return;
     if (useWhiteboardStore.getState().path) void useWhiteboardStore.getState().close();
     else if (useViewsStore.getState().view) useViewsStore.getState().close();
-    else if (onDesk()) useDeskStore.getState().clear();
+    else if (onDesk()) {
+      const desk = useDeskStore.getState();
+      if (desk.peek) desk.setPeek(false);
+      else desk.clear();
+    }
   };
   window.addEventListener("keydown", onKey);
 
