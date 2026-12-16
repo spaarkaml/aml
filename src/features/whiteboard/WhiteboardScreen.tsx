@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/app/icons";
 import { InlineField } from "@/app/ui/InlineField";
 import { KINDS, type NodeKind } from "@/features/diagram/model";
-import { useEditorStore } from "@/features/editor/store";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
-import { useProjectStore } from "@/features/project/store";
-import { useViewsStore } from "@/features/views/store";
 import { focusStage } from "./focus";
 import { NotePicker } from "./NotePicker";
 import { lookingAt, useWhiteboardStore } from "./store";
@@ -17,7 +14,8 @@ import { WhiteboardStage } from "./WhiteboardStage";
  * whole of it, and the stage. This is where a Whiteboard lives until the Desk has a place
  * for one; the stage and its store are what will move there, and this file is what will not.
  *
- * There is no Save. What it says instead is whether what you see is on disk.
+ * Going to a note, a View or the Desk is how you leave, and `navigation/screens.ts` sees to
+ * it. There is no Save. What it says instead is whether what you see is on disk.
  */
 export function WhiteboardScreen() {
   const path = useWhiteboardStore((s) => s.path);
@@ -29,30 +27,11 @@ export function WhiteboardScreen() {
   const error = useWhiteboardStore((s) => s.error);
   const stale = useWhiteboardStore((s) => s.stale);
   const tool = useWhiteboardStore((s) => s.tool);
-  const notePath = useEditorStore((s) => s.path);
-  const noteVersion = useEditorStore((s) => s.docVersion);
-  const projectScreen = useProjectStore((s) => (s.project ? s.screen : null));
-  const viewOpen = useViewsStore((s) => s.view !== null);
   const [renaming, setRenaming] = useState(false);
   const [armed, setArmed] = useState(false);
   const [picking, setPicking] = useState(false);
   const [shapes, setShapes] = useState<{ x: number; y: number } | null>(null);
   const board = () => useWhiteboardStore.getState();
-
-  // Opening a note, a Project screen or a View is how you leave: the page shows one thing.
-  // Only a note being *opened* counts — read into the editor, which is when `docVersion`
-  // moves. Renaming the note that is open behind the Whiteboard changes its path too, and
-  // nobody has gone anywhere.
-  const was = useRef({ notePath, noteVersion, projectScreen, viewOpen });
-  useEffect(() => {
-    const before = was.current;
-    was.current = { notePath, noteVersion, projectScreen, viewOpen };
-    const left =
-      (notePath !== null && notePath !== before.notePath && noteVersion !== before.noteVersion) ||
-      (projectScreen !== null && projectScreen !== before.projectScreen) ||
-      (viewOpen && !before.viewOpen);
-    if (left) void useWhiteboardStore.getState().close();
-  }, [notePath, noteVersion, projectScreen, viewOpen]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another Whiteboard starts with nothing open over it
   useEffect(() => {

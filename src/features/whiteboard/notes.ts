@@ -46,13 +46,11 @@ export async function makeNote(
 export const BIBLE_TYPES = ["character", "place", "faction", "item"];
 
 /**
- * One screen has the page at a time: a Whiteboard that opens puts away the View or the
- * Project screen that was there, as a View does — so that leaving the Whiteboard for a Note
- * shows the Note, and not a screen that was waiting behind it.
+ * A Whiteboard that opens puts away the View that was there. The Desk stays where it is,
+ * behind: it is a Layout, not a screen, and Escape comes back to it.
  */
 export function takeThePage(): void {
   useViewsStore.getState().close();
-  useProjectStore.getState().show(null);
 }
 
 /** Opens the Note a card stands for, in the page. */

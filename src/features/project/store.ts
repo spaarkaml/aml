@@ -1,13 +1,18 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { nowTime, todayIso } from "@/features/daily/dates";
+import { onlyNote, renamed, threadRenamed } from "@/features/desk/selection";
+import { useDeskStore } from "@/features/desk/store";
 import { fileNameFor } from "@/features/editor/autoTitle";
 import { useEditorStore } from "@/features/editor/store";
 import { findNode, freeName, renameFollowers, useFolioStore } from "@/features/folio/store";
 import { useLayoutStore } from "@/features/layout/store";
+import { isLoaded, setProperties } from "@/features/properties/edit";
+import { useTabsStore } from "@/features/tabs/store";
 import { templateHomes, useTemplatesStore } from "@/features/templates/store";
 import { useTypesStore } from "@/features/types/store";
 import { useViewsStore } from "@/features/views/store";
+import { useWhiteboardStore } from "@/features/whiteboard/store";
 import {
   type AppearanceRow,
   type BinderItem,
@@ -19,8 +24,13 @@ import {
 import { joinPath, noteTitle, parentDir } from "@/lib/paths";
 import { type DropPlan, dropPlan, nestPlan, orderWith, renamePlan } from "./project";
 
-/** Which Project screen is up, if any. */
-export type ProjectScreen = "dashboard" | "corkboard" | "threads" | "appearances" | null;
+/**
+ * Where entering a Project leaves you. `desk` is the ordinary answer — a Project is entered
+ * to be planned, and the Desk is where that is done (WP-5.12). `stay` only makes it the
+ * Project in the Browser: for the Project remembered from the last launch, and for a note's
+ * own Project being found on the way to its card.
+ */
+export type EnterWhere = "desk" | "stay";
 /** What the Corkboard tints its cards by. */
 export type ColourBy = "label" | "status" | "none";
 
@@ -33,7 +43,6 @@ interface ProjectState {
   /** The Project being worked in — the Binder replaces the Browser while it is set. */
   current: string | null;
   project: Project | null;
-  screen: ProjectScreen;
   /** The story bible against the manuscript, as last read; null until it has been (WP-5.9). */
   appearances: AppearanceRow[] | null;
   colourBy: ColourBy;
@@ -42,10 +51,10 @@ interface ProjectState {
   setRoot: (root: string | null) => void;
   refresh: () => Promise<void>;
   clear: () => void;
-  /** Opens a Project: the Binder in the Browser, the dashboard in the page. */
-  enter: (path: string, screen?: ProjectScreen) => Promise<void>;
+  /** Opens a Project: the Binder in the Browser and, unless told to stay, the Desk. */
+  enter: (path: string, where?: EnterWhere) => Promise<void>;
+  /** Leaves the Project. From the Desk that is back to the Page: the Desk is a Project's. */
   leave: () => void;
-  show: (screen: ProjectScreen) => void;
   setColourBy: (by: ColourBy) => void;
   /** Makes `path` a Project (creating the folder if needed) and opens it. */
   create: (path: string, title?: string) => Promise<boolean>;
@@ -105,17 +114,16 @@ export const useProjectStore = create<ProjectState>()(
       byFolio: {},
       current: null,
       project: null,
-      screen: null,
       appearances: null,
       colourBy: "status",
       error: null,
 
       setRoot: (root) => {
         const current = root ? (get().byFolio[root] ?? null) : null;
-        set({ root, current, project: null, screen: null });
+        set({ root, current, project: null, appearances: null });
         if (root) {
           void get().refresh();
-          if (current) void get().enter(current, null);
+          if (current) void get().enter(current, "stay");
         }
       },
 
@@ -128,39 +136,49 @@ export const useProjectStore = create<ProjectState>()(
         if (!current) return;
         const p = await commands.projectRead(current);
         if (p.status === "ok") set({ project: p.data });
-        else set({ current: null, project: null, screen: null });
+        else set({ current: null, project: null });
       },
 
       clear: () =>
-        set({ list: [], current: null, project: null, screen: null, error: null, root: null }),
+        set({ list: [], current: null, project: null, appearances: null, error: null, root: null }),
 
-      enter: async (path, screen = "dashboard") => {
+      enter: async (path, where = "desk") => {
         const r = await commands.projectRead(path);
         if (r.status === "error") {
           set({ error: "That Project could not be opened." });
           return;
         }
-        const { root } = get();
+        const { root, current } = get();
+        // What was selected was the other Project's.
+        if (current !== path) useDeskStore.getState().clear();
         set((s) => ({
           current: path,
           project: r.data,
-          screen,
+          appearances: current === path ? s.appearances : null,
           error: null,
           byFolio: root ? { ...s.byFolio, [root]: path } : s.byFolio,
         }));
+        const layout = useLayoutStore.getState();
+        if (where === "desk") {
+          // The Desk is the Layout's centre, so a View in front of it would hide the arrival.
+          void useWhiteboardStore.getState().close();
+          useViewsStore.getState().close();
+          layout.setLayout("desk");
+        }
         useLayoutStore.getState().setLeftView("folio");
       },
 
       leave: () => {
         const { root } = get();
+        useLayoutStore.getState().setLayout("page");
+        useDeskStore.getState().clear();
         set((s) => {
           const byFolio = { ...s.byFolio };
           if (root) delete byFolio[root];
-          return { current: null, project: null, screen: null, byFolio };
+          return { current: null, project: null, appearances: null, byFolio };
         });
       },
 
-      show: (screen) => set({ screen }),
       setColourBy: (colourBy) => set({ colourBy }),
 
       create: async (path, title) => {
@@ -197,6 +215,13 @@ export const useProjectStore = create<ProjectState>()(
       card: async (note, patch) => {
         const { current } = get();
         if (!current) return;
+        // The Note in the editor is edited through the editor: see `throughEditor`.
+        if (await throughEditor(note)) {
+          setProperties(patch);
+          patchRow(note, tidyCard(patch));
+          await useEditorStore.getState().saveNow();
+          return;
+        }
         // As for a thread or a View's cell: typing not yet on disk goes there first, or the
         // editor's next save and this write are two versions of one note (WP-5.13).
         await saveIfOpen(note);
@@ -220,6 +245,12 @@ export const useProjectStore = create<ProjectState>()(
       noteThreads: async (note, threads) => {
         const { current } = get();
         if (!current) return;
+        if (await throughEditor(note)) {
+          setProperties({ threads });
+          patchRow(note, { threads });
+          await useEditorStore.getState().saveNow();
+          return;
+        }
         await saveIfOpen(note);
         const r = await commands.projectNoteThreads(current, note, threads);
         if (r.status === "ok") set({ project: r.data });
@@ -231,7 +262,18 @@ export const useProjectStore = create<ProjectState>()(
         // Any document in the Project may be rewritten, so whichever is open is saved.
         await saveIfOpen(`${current}/`);
         const r = await commands.projectThreadRename(current, from, to);
-        if (r.status === "ok") set({ project: r.data });
+        if (r.status !== "ok") return;
+        set({ project: r.data });
+        // A selected Thread is selected by its name, so the selection follows it.
+        const desk = useDeskStore.getState();
+        desk.selectOnly(threadRenamed(desk.selection, from, to));
+        // The Note in the editor may be one of those just rewritten. It was saved above, so
+        // what it holds is only stale: read it again, or its next save would be refused as a
+        // conflict with a change AML made itself.
+        const editor = useEditorStore.getState();
+        if (editor.path?.startsWith(`${current}/`) && !editor.dirty && !editor.conflict) {
+          await editor.reloadFromDisk();
+        }
       },
 
       addBible: async () => {
@@ -239,7 +281,11 @@ export const useProjectStore = create<ProjectState>()(
         if (!current) return;
         const r = await commands.projectBibleCreate(current);
         if (r.status !== "ok") return;
-        set({ project: r.data, screen: "appearances" });
+        set({ project: r.data });
+        // Appearances is the lens a story bible adds, so that is where it is first seen.
+        useDeskStore.getState().setLens("appearances");
+        useViewsStore.getState().close();
+        useLayoutStore.getState().setLayout("desk");
         // It made Templates, Types and Views: everything that lists them has to look again.
         void useFolioStore.getState().refreshTree();
         void useTemplatesStore.getState().refresh();
@@ -446,6 +492,15 @@ async function bibleHome(template: TemplateInfo): Promise<string | null> {
   return null;
 }
 templateHomes.push(bibleHome);
+/** What is selected on the Desk is selected by path, so it follows a rename too. */
+renameFollowers.push(async (from, to) => {
+  const project = useProjectStore.getState().current;
+  if (!project) return null;
+  return async () => {
+    const desk = useDeskStore.getState();
+    desk.selectOnly(renamed(desk.selection, from, to, project));
+  };
+});
 
 /**
  * Carries out a drop: the file move first, because a rename that failed must not leave an
@@ -461,6 +516,87 @@ async function apply(
   if (plan.move && !(await useFolioStore.getState().rename(plan.move.from, plan.move.to))) return;
   const r = await commands.projectOrder(current, plan.order);
   if (r.status === "ok") set({ project: r.data });
+}
+
+/**
+ * Whether an edit to `note`'s card is to be made through the editor, and — when the editor
+ * is only on its way to holding that Note — waits until it does.
+ *
+ * On the Desk the selected Note is the one in the editor (WP-5.12), so the card being edited
+ * is, as a rule, the open note's. Written from Rust, the file would change under the editor
+ * and the editor's next save be refused as a conflict with a change AML made itself. So a
+ * card of the Note in the editor is edited the way the Properties panel edits it; Rust
+ * writes only the cards of Notes that are not open.
+ *
+ * A Note just selected is not in the editor yet — the selection waits a moment before
+ * loading, and reading takes another. A card edited in that gap is still the selected
+ * Note's, so this asks for it now and waits for it, rather than writing the file from Rust
+ * a moment before the editor reads it.
+ */
+async function throughEditor(note: string): Promise<boolean> {
+  if (isLoaded(note)) return true;
+  const tabs = useTabsStore.getState();
+  const wanted = () => {
+    const t = useTabsStore.getState();
+    return t.transient ?? t.current().active;
+  };
+  const onDesk =
+    useLayoutStore.getState().layout === "desk" &&
+    onlyNote(useDeskStore.getState().selection) === note;
+  if (wanted() !== note) {
+    if (!onDesk) return false;
+    tabs.setTransient(note);
+    if (wanted() !== note) return false;
+  }
+  const started = Date.now();
+  let held: number | null = null;
+  return new Promise((resolve) => {
+    const look = () => {
+      if (isLoaded(note)) return resolve(true);
+      const now = Date.now();
+      if (wanted() !== note || now - started > LOAD_PATIENCE_MS) return resolve(false);
+      // Read, but in no editor: nothing is mounted to hold it (a View has the centre).
+      if (useEditorStore.getState().path === note) {
+        held ??= now;
+        if (now - held > MOUNT_PATIENCE_MS) return resolve(false);
+      }
+      setTimeout(look, 15);
+    };
+    look();
+  });
+}
+/** How long a card edit waits for its Note to reach the editor before Rust writes it. */
+const LOAD_PATIENCE_MS = 2000;
+/** How long it waits for an editor to be built around a note that has been read. */
+const MOUNT_PATIENCE_MS = 300;
+
+/** A card's fields as the index will report them once it has heard of the save. */
+function tidyCard(patch: { synopsis?: string; label?: string; status?: string }) {
+  const out: Partial<BinderItem> = {};
+  if (patch.synopsis !== undefined) out.synopsis = patch.synopsis.trim();
+  if (patch.label !== undefined) out.label = patch.label.trim();
+  if (patch.status !== undefined) out.status = patch.status.trim();
+  return out;
+}
+
+/**
+ * Shows an edit made through the editor on the Binder's row at once. The Project is read
+ * from the index, which hears of the save from the watcher a moment later; until it does,
+ * every lens would show the card as it was.
+ */
+function patchRow(note: string, patch: Partial<BinderItem>): void {
+  useProjectStore.setState((s) => {
+    if (!s.project) return s;
+    const lanes = [...s.project.threads];
+    for (const thread of patch.threads ?? []) if (!lanes.includes(thread)) lanes.push(thread);
+    return {
+      project: {
+        ...s.project,
+        threads: lanes,
+        binder: s.project.binder.map((i) => (i.path === note ? { ...i, ...patch } : i)),
+      },
+    };
+  });
 }
 
 /**

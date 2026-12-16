@@ -5,6 +5,10 @@ import { usePaletteStore } from "@/features/commands/paletteStore";
 import { type Command, commandRegistry } from "@/features/commands/registry";
 import { useConflictsStore } from "@/features/conflicts/store";
 import { useDailyStore } from "@/features/daily/store";
+import { cycleLens, DESK_COMMANDS, goToLens } from "@/features/desk/commands";
+import { onlyNote } from "@/features/desk/selection";
+import { deskShown } from "@/features/desk/shown";
+import { useDeskStore } from "@/features/desk/store";
 import { BLOCK_ITEMS } from "@/features/editor/blocks";
 import { getActiveEditor } from "@/features/editor/editorRef";
 import { insertFootnote } from "@/features/editor/footnotes";
@@ -17,7 +21,14 @@ import { useGraphStore } from "@/features/graph/store";
 import { useHistoryStore } from "@/features/history/store";
 import { useIndexStore } from "@/features/index/store";
 import { useLayoutStore } from "@/features/layout/store";
-import { goBack, goForward, goToScreen, newNoteDir } from "@/features/navigation/screens";
+import {
+  goBack,
+  goForward,
+  goToScreen,
+  newNoteDir,
+  showProject,
+  toggleDesk,
+} from "@/features/navigation/screens";
 import { useOutlineStore } from "@/features/outline/store";
 import { splitAtCursor } from "@/features/project/split";
 import { useProjectStore } from "@/features/project/store";
@@ -65,7 +76,12 @@ export const SHORTCUTS = {
   appearances: "mod+shift+a",
 } as const;
 
+/**
+ * The note a command is about: on the Page the one being written, on the Desk the one
+ * selected — renaming "the note" while looking at a card means that card's.
+ */
 function activeTab(): string | null {
+  if (deskShown()) return onlyNote(useDeskStore.getState().selection);
   return useTabsStore.getState().current().active;
 }
 
@@ -89,6 +105,8 @@ const TAB_COMMANDS: Command[] = [
     shortcut: SHORTCUTS.closeTab,
     global: true,
     run: () => {
+      // The tabs are the Page's: on the Desk there is none in sight to close.
+      if (deskShown()) return;
       const p = activeTab();
       if (p) useTabsStore.getState().close(p);
     },
@@ -99,7 +117,8 @@ const TAB_COMMANDS: Command[] = [
     group: "Note",
     shortcut: SHORTCUTS.nextTab,
     global: true,
-    run: () => useTabsStore.getState().cycle(1),
+    // On the Desk the lens control is where the tabs are, and these keys go through it.
+    run: () => void (cycleLens(1) || useTabsStore.getState().cycle(1)),
   },
   {
     id: "tab.previous",
@@ -107,7 +126,7 @@ const TAB_COMMANDS: Command[] = [
     group: "Note",
     shortcut: SHORTCUTS.prevTab,
     global: true,
-    run: () => useTabsStore.getState().cycle(-1),
+    run: () => void (cycleLens(-1) || useTabsStore.getState().cycle(-1)),
   },
   {
     id: "nav.back",
@@ -132,7 +151,9 @@ const TAB_COMMANDS: Command[] = [
     shortcut: `mod+${i + 1}`,
     global: true,
     hidden: true,
-    run: () => useTabsStore.getState().activateIndex(i + 1),
+    // The nth tab on the Page; on the Desk, where the lens control stands in the tabs'
+    // place, the nth lens.
+    run: () => void (goToLens(i + 1) || useTabsStore.getState().activateIndex(i + 1)),
   })),
   {
     id: "note.new",
@@ -310,7 +331,7 @@ export const SHELL_COMMANDS: Command[] = [
     group: "View",
     shortcut: SHORTCUTS.layout,
     global: true,
-    run: () => useLayoutStore.getState().toggleLayout(),
+    run: () => void toggleDesk(),
   },
   {
     id: "panel.left.toggle",
@@ -465,16 +486,19 @@ export const SHELL_COMMANDS: Command[] = [
     group: "View",
     shortcut: SHORTCUTS.zen,
     global: true,
-    run: () => useWritingStore.getState().toggleZen(),
+    // Writing modes are the Page's: from the Desk, Zen goes to the Page first.
+    run: () => {
+      const zen = () => useWritingStore.getState().toggleZen();
+      if (useLayoutStore.getState().layout === "desk") void toggleDesk().then(zen);
+      else zen();
+    },
   },
   {
+    // The id is from when this was a screen; it is the Desk with nothing selected now.
     id: "project.dashboard",
-    title: "Project: Dashboard",
+    title: "Project: Goal, Words and Threads",
     group: "Project",
-    run: () => {
-      const project = useProjectStore.getState();
-      if (project.current) project.show("dashboard");
-    },
+    run: () => void showProject(),
   },
   {
     id: "project.corkboard",
@@ -591,7 +615,9 @@ let registered: (() => void) | null = null;
 
 /** Idempotent — safe under React StrictMode double-invocation and HMR. */
 export function registerShellCommands(): () => void {
-  if (!registered) registered = commandRegistry.register(...SHELL_COMMANDS, ...BLOCK_COMMANDS);
+  if (!registered) {
+    registered = commandRegistry.register(...SHELL_COMMANDS, ...BLOCK_COMMANDS, ...DESK_COMMANDS);
+  }
   if (import.meta.env.DEV) {
     // Exposed for e2e only: the suite reads the keymap to press every shortcut in it.
     (window as unknown as { __amlCommands?: typeof commandRegistry }).__amlCommands =

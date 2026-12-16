@@ -27,7 +27,8 @@ async function openProject(page: Page) {
 }
 
 async function openDocument(page: Page, name: string) {
-  await page.getByTestId("binder").getByText(name, { exact: true }).click();
+  // On the Desk a click selects; a double-click is what opens (WP-5.12).
+  await page.getByTestId("binder").getByText(name, { exact: true }).dblclick();
   await waitForEditor(page);
 }
 
@@ -238,7 +239,7 @@ test("the two lists of where a character is named each say whose answer they are
     .getByTestId("appearances-row")
     .filter({ hasText: "Mara" })
     .getByRole("button", { name: "Mara" })
-    .click();
+    .dblclick();
   await waitForEditor(page);
   await page.getByRole("button", { name: "Context" }).click();
 

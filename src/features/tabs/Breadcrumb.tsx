@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "@/app/icons";
 import { useBrowserStore } from "@/features/folio/browserStore";
 import { useFolioStore } from "@/features/folio/store";
@@ -8,17 +9,63 @@ import { useTabsStore } from "./store";
 import styles from "./TabStrip.module.css";
 
 /**
- * `⌂ › folder › note` for the active tab; clicking a folder reveals it in the Browser.
- *
- * The root crumb is the way Home, because the Overview used to be reachable only by closing
- * every note (WP-3.10). Its accessible name is still the Folio's, so the trail reads as one.
+ * The root of every trail, and the way Home: the Overview used to be reachable only by
+ * closing every note (WP-3.10). Its accessible name is the Folio's, so the trail reads as one.
  */
+export function HomeCrumb({ current }: { current: boolean }) {
+  const folio = useFolioStore((s) => s.folio);
+  const showOverview = useTabsStore((s) => s.showOverview);
+  if (!folio) return null;
+  return (
+    <button
+      type="button"
+      className={styles.home}
+      onClick={() => {
+        // Home is the Overview: whatever has the centre gives it back.
+        useViewsStore.getState().close();
+        showOverview();
+      }}
+      aria-current={current ? "page" : undefined}
+      aria-label={`Overview — ${folio.name}`}
+      title={`Overview — ${folio.name}`}
+      data-testid="home"
+    >
+      <Icon name="home" size={15} />
+      <span className={styles.homeName}>{folio.name}</span>
+    </button>
+  );
+}
+
+/** One step of a trail after its root: a button when it leads somewhere, else only a name. */
+export function Crumb({
+  children,
+  title,
+  onClick,
+}: {
+  children: ReactNode;
+  title?: string;
+  onClick?: () => void;
+}) {
+  return (
+    <span className={styles.crumb}>
+      <span className={styles.sep} aria-hidden="true" />
+      {onClick ? (
+        <button type="button" className={styles.crumbButton} onClick={onClick} title={title}>
+          {children}
+        </button>
+      ) : (
+        <span>{children}</span>
+      )}
+    </span>
+  );
+}
+
+/** `⌂ › folder › note` for the active tab; clicking a folder reveals it in the Browser. */
 export function Breadcrumb() {
   const folio = useFolioStore((s) => s.folio);
   const active = useTabsStore((s) =>
     s.folioRoot ? (s.byFolio[s.folioRoot]?.active ?? null) : null,
   );
-  const showOverview = useTabsStore((s) => s.showOverview);
   const reveal = useBrowserStore((s) => s.reveal);
   const openPanel = useLayoutStore((s) => s.openPanel);
 
@@ -28,47 +75,23 @@ export function Breadcrumb() {
   const leaf = parts[parts.length - 1];
   return (
     <>
-      <button
-        type="button"
-        className={styles.home}
-        onClick={() => {
-          // Home is the Overview: whatever screen has the page gives it back.
-          useViewsStore.getState().close();
-          showOverview();
-        }}
-        aria-current={active ? undefined : "page"}
-        aria-label={`Overview — ${folio.name}`}
-        title={`Overview — ${folio.name}`}
-        data-testid="home"
-      >
-        <Icon name="home" size={15} />
-        <span className={styles.homeName}>{folio.name}</span>
-      </button>
+      <HomeCrumb current={!active} />
       {folders.map((name, i) => {
         const path = folders.slice(0, i + 1).join("/");
         return (
-          <span key={path} className={styles.crumb}>
-            <span className={styles.sep} aria-hidden="true" />
-            <button
-              type="button"
-              className={styles.crumbButton}
-              onClick={() => {
-                reveal(`${path}/`);
-                openPanel("left");
-              }}
-              title={`Show ${name} in the Browser`}
-            >
-              {name}
-            </button>
-          </span>
+          <Crumb
+            key={path}
+            title={`Show ${name} in the Browser`}
+            onClick={() => {
+              reveal(`${path}/`);
+              openPanel("left");
+            }}
+          >
+            {name}
+          </Crumb>
         );
       })}
-      {leaf ? (
-        <span className={styles.crumb}>
-          <span className={styles.sep} aria-hidden="true" />
-          <span>{noteTitle(leaf)}</span>
-        </span>
-      ) : null}
+      {leaf ? <Crumb>{noteTitle(leaf)}</Crumb> : null}
     </>
   );
 }

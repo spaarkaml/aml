@@ -19,7 +19,24 @@ interface TabsState {
   byFolio: Record<string, FolioTabs>;
   back: string[];
   forward: string[];
+  /**
+   * A note the editor holds without its having a tab (WP-5.12): whatever the Desk has
+   * selected. Selecting is not opening — it must not leave a trail of tabs behind it — but
+   * the Context panel edits the selected note through the one editor, so the editor has to
+   * be given it. While this is set the editor follows it in place of `active`; going to any
+   * note the ordinary way clears it. Never persisted, never in the history or the recents.
+   */
+  transient: string | null;
+  /**
+   * Counts every time a note was gone to — `open`, `activate`, Back, Forward, the Overview —
+   * including to the one already active. That is what tells "go to this note" apart from the
+   * active path merely changing under a rename or a closed tab, and it is how the Desk knows
+   * to step aside for the Page.
+   */
+  visits: number;
   setFolio: (root: string | null) => void;
+  /** Shows `path` in the editor without a tab, or (null) gives the editor back to the tabs. */
+  setTransient: (path: string | null) => void;
   open: (path: string) => void;
   activate: (path: string, opts?: { history?: boolean }) => void;
   /** Leaves the editor for the Overview without closing anything; Back returns (WP-3.10). */
@@ -63,13 +80,21 @@ export const useTabsStore = create<TabsState>()(
       byFolio: {},
       back: [],
       forward: [],
+      transient: null,
+      visits: 0,
 
       current: () => {
         const root = get().folioRoot;
         return (root && get().byFolio[root]) || EMPTY;
       },
 
-      setFolio: (root) => set({ folioRoot: root, back: [], forward: [] }),
+      setFolio: (root) => set({ folioRoot: root, back: [], forward: [], transient: null }),
+
+      setTransient: (path) => {
+        // The active tab's own note needs no slot: the editor already follows it.
+        const next = path !== null && path === get().current().active ? null : path;
+        if (next !== get().transient) set({ transient: next });
+      },
 
       open: (path) => {
         if (!get().folioRoot) return;
@@ -81,9 +106,15 @@ export const useTabsStore = create<TabsState>()(
         const root = get().folioRoot;
         if (!root) return;
         const cur = get().current();
-        if (cur.active === path) return;
+        if (cur.active === path) {
+          // Already the active tab, and still somewhere that was gone to.
+          set((s) => ({ transient: null, visits: s.visits + 1 }));
+          return;
+        }
         const pushHistory = opts?.history !== false && cur.active !== null;
         set((s) => ({
+          transient: null,
+          visits: s.visits + 1,
           byFolio: {
             ...s.byFolio,
             [root]: { ...cur, active: path, recents: pushRecent(cur.recents, path) },
@@ -97,8 +128,13 @@ export const useTabsStore = create<TabsState>()(
         const root = get().folioRoot;
         if (!root) return;
         const cur = get().current();
-        if (cur.active === null) return;
+        if (cur.active === null) {
+          set((s) => ({ transient: null, visits: s.visits + 1 }));
+          return;
+        }
         set((s) => ({
+          transient: null,
+          visits: s.visits + 1,
           byFolio: { ...s.byFolio, [root]: { ...cur, active: null } },
           back: [...s.back, cur.active as string].slice(-MAX_HISTORY),
           forward: [],
@@ -122,6 +158,8 @@ export const useTabsStore = create<TabsState>()(
       },
 
       closeWithin: (path) => {
+        const { transient } = get();
+        if (transient && isWithin(transient, path)) set({ transient: null });
         for (const t of get().current().tabs) {
           if (isWithin(t, path)) get().close(t);
         }
@@ -157,6 +195,7 @@ export const useTabsStore = create<TabsState>()(
           },
           back: s.back.map(map),
           forward: s.forward.map(map),
+          transient: s.transient ? map(s.transient) : null,
         }));
       },
 

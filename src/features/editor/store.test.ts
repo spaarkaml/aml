@@ -148,4 +148,102 @@ describe("editor store", () => {
     await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS + 10);
     expect(useEditorStore.getState().conflict).toEqual({ diskMtime: 42 });
   });
+  /** A promise settled from outside it. */
+  function deferred<T>() {
+    const out = {} as { promise: Promise<T>; resolve: (value: T) => void };
+    out.promise = new Promise<T>((resolve) => {
+      out.resolve = resolve;
+    });
+    return out;
+  }
+
+  /** A read that answers only when the test lets it. */
+  function slowRead(path: string, text: string, mtime: number) {
+    const gate = deferred<void>();
+    const result = gate.promise.then(() => ({
+      status: "ok" as const,
+      data: { path, text, mtime, size: text.length },
+    }));
+    return { result, finish: () => gate.resolve() };
+  }
+
+  it("the note asked for last is the one that arrives, whichever read is slower (WP-5.12)", async () => {
+    // A selection moving across cards asks for the next note before the last has come.
+    const first = slowRead("a.md", "first\n", 1);
+    const second = slowRead("b.md", "second\n", 2);
+    ipc.noteRead.mockReturnValueOnce(first.result).mockReturnValueOnce(second.result);
+    const a = useEditorStore.getState().open("a.md");
+    const b = useEditorStore.getState().open("b.md");
+    second.finish();
+    expect(await b).toBe(true);
+    expect(useEditorStore.getState().path).toBe("b.md");
+    // The slow one lands afterwards and changes nothing — and is not reported as missing.
+    first.finish();
+    expect(await a).toBe(true);
+    expect(useEditorStore.getState().path).toBe("b.md");
+    expect(useEditorStore.getState().mtime).toBe(2);
+  });
+
+  it("a note still being read is abandoned when the one already open is wanted after all", async () => {
+    ipc.noteRead.mockResolvedValueOnce({
+      status: "ok",
+      data: { path: "a.md", text: "here\n", mtime: 1, size: 5 },
+    });
+    await useEditorStore.getState().open("a.md");
+    const next = slowRead("b.md", "there\n", 2);
+    ipc.noteRead.mockReturnValueOnce(next.result);
+    const pending = useEditorStore.getState().open("b.md");
+    useEditorStore.getState().stay();
+    next.finish();
+    await pending;
+    expect(useEditorStore.getState().path).toBe("a.md");
+  });
+
+  it("saves what was typed before the next note replaces it", async () => {
+    ipc.noteRead.mockResolvedValueOnce({
+      status: "ok",
+      data: { path: "a.md", text: "x\n", mtime: 1, size: 2 },
+    });
+    ipc.noteWrite.mockResolvedValue({ status: "ok", data: { path: "a.md", mtime: 5, size: 2 } });
+    await useEditorStore.getState().open("a.md");
+    useEditorStore.getState().changed(markdownToDoc("typed\n"));
+    ipc.noteRead.mockResolvedValueOnce({
+      status: "ok",
+      data: { path: "b.md", text: "other\n", mtime: 9, size: 6 },
+    });
+    await useEditorStore.getState().open("b.md");
+    expect(ipc.noteWrite).toHaveBeenCalledWith("a.md", "typed\n", 1);
+    expect(ipc.noteWrite.mock.invocationCallOrder[0]).toBeLessThan(
+      ipc.noteRead.mock.invocationCallOrder[1] ?? 0,
+    );
+    expect(useEditorStore.getState()).toMatchObject({ path: "b.md", dirty: false, mtime: 9 });
+  });
+
+  it("never has two writes of one note in flight: the second waits and carries the new mtime", async () => {
+    ipc.noteRead.mockResolvedValueOnce({
+      status: "ok",
+      data: { path: "a.md", text: "x\n", mtime: 1, size: 2 },
+    });
+    await useEditorStore.getState().open("a.md");
+    const write = deferred<unknown>();
+    const land = () => write.resolve({ status: "ok", data: { path: "a.md", mtime: 2, size: 2 } });
+    ipc.noteWrite.mockReturnValueOnce(write.promise);
+    ipc.noteWrite.mockResolvedValueOnce({
+      status: "ok",
+      data: { path: "a.md", mtime: 3, size: 2 },
+    });
+    useEditorStore.getState().changed(markdownToDoc("one\n"));
+    const first = useEditorStore.getState().saveNow();
+    // More is typed, and something asks for a save, while the first is still on its way.
+    useEditorStore.getState().changed(markdownToDoc("two\n"));
+    const second = useEditorStore.getState().saveNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ipc.noteWrite).toHaveBeenCalledTimes(1);
+    land();
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    // Expected mtime 1 a second time would have been refused as a conflict with ourselves.
+    expect(ipc.noteWrite).toHaveBeenNthCalledWith(2, "a.md", "two\n", 2);
+    expect(useEditorStore.getState()).toMatchObject({ dirty: false, mtime: 3, conflict: null });
+  });
 });

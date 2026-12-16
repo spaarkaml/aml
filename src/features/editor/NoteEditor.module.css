@@ -7,6 +7,12 @@
   padding: var(--aml-space-8) var(--aml-space-6);
 }
 
+/* Mounted but out of sight while the Desk has the centre (WP-5.12): `display: flex` above
+   would otherwise outrank the `hidden` attribute. */
+.page[hidden] {
+  display: none;
+}
+
 .content {
   width: min(var(--aml-measure, 70ch), 100%);
 }

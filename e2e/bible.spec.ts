@@ -49,7 +49,6 @@ test("a Project has no story bible until it is asked for; then it has a screen, 
   await expect(page.getByTestId("project-tab-appearances")).toBeVisible();
 
   // A View of each Type, scoped to this Project's bible and with the Type's own fields.
-  await page.getByTestId("project-close").click();
   await page.getByTestId("home").click();
   await expect(page.getByTestId("overview-views")).toContainText("Cast");
   await expect(page.getByTestId("overview-views")).toContainText("Places");
@@ -79,8 +78,8 @@ test("a character is found wherever the manuscript names her — by title, then 
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("bible-new-name")).toHaveCount(0);
 
-  // Her name on the row is what opens the note.
-  await rowOf(page, "Mara").getByRole("button", { name: "Mara" }).click();
+  // Her name on the row selects her; a double-click is what opens the note.
+  await rowOf(page, "Mara").getByRole("button", { name: "Mara" }).dblclick();
   await expect(page.getByTestId("note-editor").locator("h1")).toHaveText("Mara");
 
   // The bible is about the book, not in it: Mara is no document.
@@ -107,7 +106,7 @@ test("a character is found wherever the manuscript names her — by title, then 
 
   // An alias is how one person has two names.
   await rewrite(page, MARA, (t) => t.replace("aliases: []", "aliases: [The Surveyor]"));
-  await page.getByTestId("project-tab-dashboard").click();
+  await page.getByTestId("project-tab-corkboard").click();
   await page.getByTestId("project-tab-appearances").click();
   await expect
     .poll(() => dots(page, "Mara"), { message: "the alias is counted" })
@@ -118,12 +117,13 @@ test("a character is found wherever the manuscript names her — by title, then 
 });
 
 test("a cast is named in a row without leaving Appearances", async ({ page }) => {
-  // The Binder offers a story bible to a Project that has none, and the screen once it has.
-  await expect(page.getByTestId("open-appearances")).toHaveCount(0);
+  // The Binder offers a story bible to a Project that has none, and the lens control the
+  // Appearances lens once it has.
+  await expect(page.getByTestId("project-tab-appearances")).toHaveCount(0);
   await page.getByTestId("binder-bible-add").click();
   await expect(page.getByTestId("appearances")).toBeVisible();
   await expect(page.getByTestId("binder-bible-add")).toHaveCount(0);
-  await expect(page.getByTestId("open-appearances")).toBeVisible();
+  await expect(page.getByTestId("project-tab-appearances")).toBeVisible();
 
   await page.getByTestId("bible-new-character").click();
   const field = page.getByTestId("bible-new-name");
@@ -162,7 +162,7 @@ test("a cast is named in a row without leaving Appearances", async ({ page }) =>
   );
 
   // The Binder's own button brings the screen back from the editor.
-  await rowOf(page, "Ines").getByRole("button", { name: "Ines" }).click();
+  await rowOf(page, "Ines").getByRole("button", { name: "Ines" }).dblclick();
   await expect(page.getByTestId("appearances")).toHaveCount(0);
   await page.getByTestId("open-appearances").click();
   await expect(page.getByTestId("appearances-row")).toHaveCount(4);

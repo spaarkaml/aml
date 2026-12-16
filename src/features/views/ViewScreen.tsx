@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/icons";
 import { InlineField } from "@/app/ui/InlineField";
-import { useEditorStore } from "@/features/editor/store";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
 import { useFolioStore } from "@/features/folio/store";
-import { useProjectStore } from "@/features/project/store";
 import { openNoteAt } from "@/features/quickopen/store";
 import type { TreeNode } from "@/ipc";
 import { useViewsStore } from "./store";
@@ -51,8 +49,6 @@ export function ViewScreen() {
   const setCell = useViewsStore((s) => s.setCell);
   const addRow = useViewsStore((s) => s.addRow);
   const tree = useFolioStore((s) => s.tree);
-  const notePath = useEditorStore((s) => s.path);
-  const projectScreen = useProjectStore((s) => s.screen);
 
   const [query, setQuery] = useState(view?.query ?? "");
   const [naming, setNaming] = useState(false);
@@ -70,18 +66,6 @@ export function ViewScreen() {
     setArmed(false);
     setAddingRow(false);
   }, [view?.id]);
-
-  // Opening a note, or a Project screen, is how you leave: the page can show one thing.
-  const was = useRef(notePath);
-  useEffect(() => {
-    if (notePath !== was.current) {
-      was.current = notePath;
-      close();
-    }
-  }, [notePath, close]);
-  useEffect(() => {
-    if (projectScreen) close();
-  }, [projectScreen, close]);
 
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 

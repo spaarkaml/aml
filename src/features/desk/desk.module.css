@@ -1,0 +1,152 @@
+/* The Desk's centre (WP-5.12). The lens has every pixel between the two panels: a Corkboard
+   or a grid of lanes wants width more than it wants a measure. */
+.desk {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--aml-space-6) var(--aml-space-6) var(--aml-space-12);
+  background: var(--aml-bg);
+}
+
+.lens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-6);
+  /* So a click below the last card is still a click on the empty centre. */
+  min-height: 100%;
+}
+
+/* ---- no Project ---- */
+
+.choose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-3);
+  max-width: 44ch;
+  margin: var(--aml-space-12) auto 0;
+}
+
+.chooseTitle {
+  margin: 0;
+  font-size: var(--aml-size-lg);
+  font-weight: var(--aml-weight-semi);
+  color: var(--aml-text);
+}
+
+.chooseNote {
+  margin: 0;
+  font-size: var(--aml-size-md);
+  line-height: 1.5;
+  color: var(--aml-text-2);
+}
+
+.projects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  padding: var(--aml-space-2) var(--aml-space-3);
+  font: inherit;
+  font-size: var(--aml-size-md);
+  text-align: left;
+  border: 0;
+  border-radius: var(--aml-radius-lg);
+  background: var(--aml-surface);
+  color: var(--aml-text);
+  box-shadow: var(--aml-shadow-1);
+  cursor: default;
+  transition: box-shadow var(--aml-dur-1) var(--aml-ease);
+}
+
+.project:hover {
+  box-shadow: var(--aml-shadow-2);
+}
+
+.projectName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--aml-weight-medium);
+}
+
+.projectCount {
+  flex: none;
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+}
+
+/* ---- the lens control, in the top bar where the tabs are on the Page ---- */
+
+.lenses {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lenses::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--aml-radius);
+  background: color-mix(in srgb, var(--aml-text) 6%, transparent);
+}
+
+.segment {
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-3);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  white-space: nowrap;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text-2);
+  cursor: default;
+  transition:
+    background var(--aml-dur-1) var(--aml-ease),
+    color var(--aml-dur-1) var(--aml-ease);
+}
+
+.segment:hover {
+  color: var(--aml-text);
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--aml-surface);
+  color: var(--aml-text);
+  font-weight: var(--aml-weight-medium);
+  box-shadow: var(--aml-shadow-1);
+}
+
+/* ---- the path bar on the Desk: where you are, then the lens's own controls ---- */
+
+.controls {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: var(--aml-space-4);
+}
+
+/* ---- the status bar on the Desk ---- */
+
+.selected {
+  color: var(--aml-text-2);
+}

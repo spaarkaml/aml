@@ -4,7 +4,6 @@ import { nowTime, todayIso } from "@/features/daily/dates";
 import { useEditorStore } from "@/features/editor/store";
 import { describeFolioError } from "@/features/folio/errors";
 import { useFolioStore } from "@/features/folio/store";
-import { useProjectStore } from "@/features/project/store";
 import { useTemplatesStore } from "@/features/templates/store";
 import { useTypesStore } from "@/features/types/store";
 import { commands, type View, type ViewRows } from "@/ipc";
@@ -90,8 +89,6 @@ export const useViewsStore = create<ViewsState>((set, get) => ({
   open: async (id) => {
     const view = get().list.find((v) => v.id === id);
     if (!view) return;
-    // One screen has the page at a time.
-    useProjectStore.getState().show(null);
     set({ view, rows: null, loading: true, error: null });
     const result = await rowsFor(view);
     if (get().view?.id === id) set({ ...result, loading: false });

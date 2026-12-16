@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
 import { ConflictsScreen } from "@/features/conflicts/ConflictsScreen";
+import { DeskScreen } from "@/features/desk/DeskScreen";
+import { useDeskShown } from "@/features/desk/shown";
+import { watchDesk } from "@/features/desk/sync";
 import { DiagramScreen } from "@/features/diagram/DiagramScreen";
 import { NoteEditor } from "@/features/editor/NoteEditor";
 import { useEditorStore } from "@/features/editor/store";
@@ -12,8 +15,6 @@ import { HistoryScreen } from "@/features/history/HistoryScreen";
 import { RenameLinksDialog } from "@/features/links/RenameLinksDialog";
 import { watchScreens } from "@/features/navigation/screens";
 import { Overview } from "@/features/overview/Overview";
-import { ProjectScreen } from "@/features/project/ProjectScreen";
-import { useProjectStore } from "@/features/project/store";
 import { useTabsSync } from "@/features/tabs/useTabsSync";
 import { UpdateScreen } from "@/features/update/UpdateScreen";
 import { useViewsStore } from "@/features/views/store";
@@ -36,17 +37,19 @@ export function App() {
   const booted = useFolioStore((s) => s.booted);
   const bootstrap = useFolioStore((s) => s.bootstrap);
   const notePath = useEditorStore((s) => s.path);
-  const projectScreen = useProjectStore((s) => (s.project ? s.screen : null));
+  const desk = useDeskShown();
   const viewOpen = useViewsStore((s) => s.view !== null);
   const whiteboardOpen = useWhiteboardStore((s) => s.path !== null || s.naming !== null);
   useFolioEvents();
   useTabsSync();
-  // Screens are places: Back returns to the one a note was opened from, Escape closes one.
+  // The Desk and a View are places: Back returns to the one a note was opened from.
   useEffect(() => watchScreens(), []);
   // What was typed in the last second is on disk before the window goes.
   useEffect(() => watchQuit(), []);
   // A Whiteboard's palette commands, the Notes its cards stand for, and renames (WP-7.7).
   useEffect(() => watchWhiteboards(), []);
+  // The editor holds whatever Note the Desk has selected, without a tab.
+  useEffect(() => watchDesk(), []);
 
   useEffect(() => {
     commands.appInfo().then(setInfo);
@@ -65,12 +68,15 @@ export function App() {
           <WhiteboardScreen />
         ) : viewOpen ? (
           <ViewScreen />
-        ) : projectScreen ? (
-          <ProjectScreen />
-        ) : notePath ? (
-          <NoteEditor />
         ) : (
-          <Overview />
+          // The Desk has the centre while it is the Layout. The editor stays mounted behind
+          // it, dormant: the selected Note is loaded there so its card can be edited through
+          // the one editor, and it is the same instance that comes forward on the Page. The
+          // two keep their places in this list so that going between them rebuilds neither.
+          <>
+            {desk ? <DeskScreen /> : null}
+            {notePath ? <NoteEditor dormant={desk} /> : desk ? null : <Overview />}
+          </>
         )
       ) : (
         <Welcome />

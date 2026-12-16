@@ -21,7 +21,8 @@ async function openProject(page: Page) {
 
 /** Opens a document from the Binder, which leaves whatever Project screen was up. */
 async function openDocument(page: Page, name: string) {
-  await page.getByTestId("binder").getByText(name, { exact: true }).click();
+  // On the Desk a row selects; a double-click is what opens it (WP-5.12).
+  await page.getByTestId("binder").getByText(name, { exact: true }).dblclick();
   await waitForEditor(page);
 }
 
@@ -41,7 +42,7 @@ test("a screen is a place: Back returns to the Corkboard a card was opened from,
   await page
     .getByTestId("card-part one/01 Arrival.md")
     .getByRole("button", { name: "01 Arrival", exact: true })
-    .click();
+    .dblclick();
   await waitForEditor(page);
   await expect(page.getByTestId("corkboard")).toHaveCount(0);
 
@@ -55,12 +56,22 @@ test("a screen is a place: Back returns to the Corkboard a card was opened from,
   await page.keyboard.press("ControlOrMeta+[");
   await expect(page.getByTestId("corkboard")).toBeVisible();
 
-  // Escape closes a screen; the tab you are already on is a way to its note too.
+  // Escape lets go of the selection and stays on the Desk (WP-5.12: the Desk is half of the
+  // app, not a screen to be dismissed); ⇧⌘L is the way to the Page, and the tab you had.
   await page.keyboard.press("Escape");
+  await expect(page.getByTestId("project-screen")).toBeVisible();
+  await expect(page.locator("[data-ref][data-selected]")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Shift+l");
   await expect(page.getByTestId("project-screen")).toHaveCount(0);
+  await expect(page.getByRole("tab", { selected: true })).toContainText("01 Arrival");
+  // The Corkboard's shortcut shows the note's own card, and ⇧⌘L takes the note again.
   await page.keyboard.press("ControlOrMeta+Shift+c");
   await expect(page.getByTestId("corkboard")).toBeVisible();
-  await page.getByRole("tab", { selected: true }).click();
+  await expect(page.getByTestId("card-part one/01 Arrival.md")).toHaveAttribute(
+    "data-selected",
+    "",
+  );
+  await page.keyboard.press("ControlOrMeta+Shift+l");
   await expect(page.getByTestId("project-screen")).toHaveCount(0);
 });
 

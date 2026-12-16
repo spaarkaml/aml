@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/app/icons";
+import { noteRef } from "@/features/desk/selection";
+import { useDeskStore } from "@/features/desk/store";
 import { useEditorStore } from "@/features/editor/store";
 import { useFolioStore } from "@/features/folio/store";
 import { showOn } from "@/features/navigation/screens";
 import { useProjectStore } from "@/features/project/store";
-import { applyYaml, currentYaml } from "@/features/properties/edit";
-import { parseFields, toYaml } from "@/features/properties/frontmatter";
+import { currentYaml, setProperty } from "@/features/properties/edit";
+import { parseFields } from "@/features/properties/frontmatter";
 import { useTabsStore } from "@/features/tabs/store";
 import { type AppearanceRow, commands, type Project } from "@/ipc";
 import styles from "./ProjectSection.module.css";
@@ -72,33 +74,36 @@ function useProperty(key: string): { text: string; list: string[] } {
 }
 
 /**
- * Sets one front-matter key of the open note through the editor — the same path the
- * Properties panel takes — so it is one undo step, the ordinary save writes it, and there is
- * no second writer racing the editor for the file. An empty value removes the key.
+ * Sets one of the open note's card fields. Always through the editor (`properties/edit`) —
+ * one undo step, one writer. When the note is a document of the Project being worked in, it
+ * goes by way of the Project's store, which takes that same path and also shows the change
+ * on the card, the lane and the Binder's row at once rather than when the index hears of it.
  */
-function setProperty(key: string, value: string | string[]): void {
-  const fields = parseFields(currentYaml());
-  const empty = Array.isArray(value) ? value.length === 0 : value.trim() === "";
-  const at = fields.findIndex((f) => f.key === key);
-  const next = Array.isArray(value)
-    ? { key, value, kind: "list" as const }
-    : { key, value: value.trim(), kind: "text" as const };
-  if (empty) {
-    if (at === -1) return;
-    fields.splice(at, 1);
-  } else if (at === -1) fields.push(next);
-  else fields[at] = next;
-  applyYaml(toYaml(fields));
+function setCard(path: string, key: "synopsis" | "status" | "label", value: string): void {
+  const project = useProjectStore.getState();
+  if (project.current && path.startsWith(`${project.current}/`)) {
+    void project.card(path, { [key]: value });
+  } else setProperty(key, value);
+}
+
+/** The same, for the threads a document is on. */
+function setThreads(path: string, threads: string[]): void {
+  const project = useProjectStore.getState();
+  if (project.current && path.startsWith(`${project.current}/`)) {
+    void project.noteThreads(path, threads);
+  } else setProperty("threads", threads);
 }
 
 /** A field that commits when you leave it, so every keystroke is not a write to the note. */
 function Field({
+  path,
   name,
   label,
   options,
   multiline,
 }: {
-  name: string;
+  path: string;
+  name: "synopsis" | "status" | "label";
   label: string;
   options?: string[];
   multiline?: boolean;
@@ -107,7 +112,7 @@ function Field({
   const [draft, setDraft] = useState(text);
   useEffect(() => setDraft(text), [text]);
   const commit = () => {
-    if (draft.trim() !== text) setProperty(name, draft);
+    if (draft.trim() !== text) setCard(path, name, draft);
   };
   const id = `project-context-${name}`;
   const shared = {
@@ -157,12 +162,18 @@ function Field({
  * threads it is on and who is in it — or, for a story-bible note, where it turns up. Each of
  * those lived on a screen of its own, which meant leaving the page to learn or change any of
  * them. Here they are beside the text, and one click from the screen that shows the rest.
+ *
+ * On the Desk (WP-5.12) this is the body of the Context panel for the selected Note — the
+ * same section, about the Note the editor holds. There the lenses are already beside it, so
+ * the ways to them are left out, and going to another document or to someone named in this
+ * one *selects* it: on the Desk, looking is selecting and nothing opens until it is asked to.
  */
-export function ProjectSection({ project, appearances }: NoteProject) {
+export function ProjectSection({ project, appearances, desk }: NoteProject & { desk?: boolean }) {
   const path = useEditorStore((s) => s.path);
-  const open = useTabsStore((s) => s.open);
+  const openTab = useTabsStore((s) => s.open);
   const threads = useProperty("threads").list;
   if (!path) return null;
+  const open = desk ? (to: string) => useDeskStore.getState().select(noteRef(to)) : openTab;
 
   const jump = (screen: "corkboard" | "threads" | "appearances", label: string) => (
     <button
@@ -206,7 +217,7 @@ export function ProjectSection({ project, appearances }: NoteProject) {
             ))}
           </ul>
         ) : null}
-        <div className={styles.jumps}>{jump("appearances", "Appearances")}</div>
+        {desk ? null : <div className={styles.jumps}>{jump("appearances", "Appearances")}</div>}
       </div>
     );
   }
@@ -215,8 +226,8 @@ export function ProjectSection({ project, appearances }: NoteProject) {
   if (!position) return null;
   const named = namedIn(appearances, path);
   const toggle = (thread: string) =>
-    setProperty(
-      "threads",
+    setThreads(
+      path,
       threads.includes(thread) ? threads.filter((t) => t !== thread) : [...threads, thread],
     );
 
@@ -252,16 +263,18 @@ export function ProjectSection({ project, appearances }: NoteProject) {
       </div>
 
       {/* Keyed by the note, so something half typed never follows you into another one. */}
-      <Field key={`${path}:synopsis`} name="synopsis" label="Synopsis" multiline />
+      <Field key={`${path}:synopsis`} path={path} name="synopsis" label="Synopsis" multiline />
       <div className={styles.pair}>
         <Field
           key={`${path}:status`}
+          path={path}
           name="status"
           label="Status"
           options={valuesUsed(project, "status")}
         />
         <Field
           key={`${path}:label`}
+          path={path}
           name="label"
           label="Label"
           options={valuesUsed(project, "label")}
@@ -303,11 +316,13 @@ export function ProjectSection({ project, appearances }: NoteProject) {
         </div>
       ) : null}
 
-      <div className={styles.jumps}>
-        {jump("corkboard", "Corkboard")}
-        {jump("threads", "Threads")}
-        {project.bible ? jump("appearances", "Appearances") : null}
-      </div>
+      {desk ? null : (
+        <div className={styles.jumps}>
+          {jump("corkboard", "Corkboard")}
+          {jump("threads", "Threads")}
+          {project.bible ? jump("appearances", "Appearances") : null}
+        </div>
+      )}
     </div>
   );
 }

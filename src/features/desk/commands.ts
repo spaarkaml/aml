@@ -1,0 +1,92 @@
+import type { Command } from "@/features/commands/registry";
+import { openSelected } from "@/features/navigation/screens";
+import { useProjectStore } from "@/features/project/store";
+import { lensesFor, lensFor } from "./lenses";
+import type { Direction } from "./moves";
+import { moveSelection } from "./pick";
+import { deskShown } from "./shown";
+import { useDeskStore } from "./store";
+
+/**
+ * The Desk's own keys (WP-5.12). Each is a registered command, so each can be rebound in the
+ * Keyboard Shortcuts dialog like any other; `when` is what keeps them the Desk's — on the
+ * Page the arrow keys and ⌘↩ are not these commands and are left alone.
+ */
+
+/**
+ * Whether the Desk's keys apply: a lens is on screen, and no menu or dialog has the keyboard —
+ * their arrow keys are their own.
+ */
+const atLens = () =>
+  deskShown() &&
+  document.querySelector("[data-desk-lens]") !== null &&
+  document.querySelector('[role="menu"], [role="dialog"], [aria-modal="true"]') === null;
+
+const ARROWS: Array<{ direction: Direction; key: string; label: string }> = [
+  { direction: "left", key: "arrowleft", label: "Left" },
+  { direction: "right", key: "arrowright", label: "Right" },
+  { direction: "up", key: "arrowup", label: "Up" },
+  { direction: "down", key: "arrowdown", label: "Down" },
+];
+
+/**
+ * Shows the nth lens this Project has (⌘1…⌘n on the Desk). Returns false when the Desk is
+ * not in front, so the same keys can go on meaning "the nth tab" on the Page.
+ */
+export function goToLens(n: number): boolean {
+  if (!deskShown()) return false;
+  const lens = lensesFor(useProjectStore.getState().project)[n - 1];
+  if (lens) useDeskStore.getState().setLens(lens.id);
+  return true;
+}
+
+/** The next or the previous lens, going round (⌥⌘→ and ⌥⌘← on the Desk). */
+export function cycleLens(offset: number): boolean {
+  if (!deskShown()) return false;
+  const project = useProjectStore.getState().project;
+  const lenses = lensesFor(project);
+  const at = lenses.findIndex(
+    (lens) => lens.id === lensFor(project, useDeskStore.getState().lens)?.id,
+  );
+  const next = lenses[(at + offset + lenses.length) % lenses.length];
+  if (next) useDeskStore.getState().setLens(next.id);
+  return true;
+}
+
+export const DESK_COMMANDS: Command[] = [
+  ...ARROWS.flatMap(({ direction, key, label }): Command[] => [
+    {
+      id: `desk.move.${direction}`,
+      title: `Desk: Move Selection ${label}`,
+      group: "Desk",
+      shortcut: key,
+      hidden: true,
+      when: atLens,
+      run: () => void moveSelection(direction, false),
+    },
+    {
+      id: `desk.extend.${direction}`,
+      title: `Desk: Extend Selection ${label}`,
+      group: "Desk",
+      shortcut: `shift+${key}`,
+      hidden: true,
+      when: atLens,
+      run: () => void moveSelection(direction, true),
+    },
+  ]),
+  {
+    id: "desk.open",
+    title: "Desk: Open on the Page",
+    group: "Desk",
+    shortcut: "mod+enter",
+    when: atLens,
+    run: () => openSelected(),
+  },
+  {
+    id: "desk.clear",
+    title: "Desk: Select Nothing",
+    group: "Desk",
+    when: deskShown,
+    run: () => useDeskStore.getState().clear(),
+  },
+];

@@ -1,20 +1,17 @@
 import { type DragEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/app/icons";
 import { InlineField } from "@/app/ui/InlineField";
+import { selectable, useSelected } from "@/features/desk/pick";
+import { noteRef } from "@/features/desk/selection";
 import { useTabsStore } from "@/features/tabs/store";
 import type { BinderItem } from "@/ipc";
 import { CardMenu, CardMenuButton, type Point, RenameField } from "./CardMenu";
+import { cardColours } from "./ColourBy";
 import styles from "./Corkboard.module.css";
-import { ALL_LOOSE, colourScale, type Group, groupsOf, LOOSE, valuesOf } from "./project";
+import { ALL_LOOSE, type Group, groupsOf, LOOSE, valuesOf } from "./project";
 import { type ColourBy, useProjectStore } from "./store";
 
 const DRAG_TYPE = "application/x-aml-binder";
-
-const COLOUR_BY: Array<{ id: ColourBy; label: string }> = [
-  { id: "status", label: "Status" },
-  { id: "label", label: "Label" },
-  { id: "none", label: "None" },
-];
 
 /** The group at the foot of the Corkboard: documents in no part, after everything else. */
 const LAST = "loose:end";
@@ -30,26 +27,20 @@ const LAST = "loose:end";
  * It is also where cards are made. Every group ends in a quiet "+ Card" that becomes a name
  * field: Enter makes the document at the end of that group and leaves the field ready for
  * the next, so ten scenes are ten names and ten Enters and the Corkboard is never left.
+ *
+ * It is a lens of the Desk (WP-5.12): a click selects a card, and a double-click opens its
+ * document on the Page. What the cards are coloured by is chosen in the path bar (`ColourBy`).
  */
 export function Corkboard() {
   const project = useProjectStore((s) => s.project);
   const colourBy = useProjectStore((s) => s.colourBy);
-  const setColourBy = useProjectStore((s) => s.setColourBy);
   const [menu, setMenu] = useState<(Point & { path: string }) | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const labels = useId();
   const statuses = useId();
   const groups = groupsOf(project);
-  const values = new Set<string>();
-  for (const g of groups)
-    for (const i of g.items) {
-      const v = (colourBy === "label" ? i.label : i.status).trim();
-      if (v) values.add(v);
-    }
-  // Worked out over the whole Corkboard, not one card at a time, so no two values share a
-  // colour while the palette lasts — a key with one colour against two words explains nothing.
-  const colours = colourScale(values);
+  const colours = cardColours(project, colourBy);
 
   if (!project) return null;
 
@@ -72,34 +63,6 @@ export function Corkboard() {
 
   return (
     <div className={styles.board} data-testid="corkboard">
-      <div className={styles.toolbar}>
-        <span className={styles.toolbarLabel}>Colour by</span>
-        <div className={styles.segmented}>
-          {COLOUR_BY.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={colourBy === c.id}
-              className={colourBy === c.id ? styles.segmentActive : styles.segment}
-              onClick={() => setColourBy(c.id)}
-              data-testid={`colour-by-${c.id}`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-        {colourBy !== "none" && values.size > 0 ? (
-          <ul className={styles.key} data-testid="corkboard-key">
-            {[...values].sort().map((v) => (
-              <li key={v}>
-                <span className={styles.keyDot} style={{ background: colours.get(v) }} />
-                {v}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-
       {groups.length === 0 ? (
         <p className={styles.empty}>No documents in this Project yet. Name the first card.</p>
       ) : null}
@@ -257,6 +220,7 @@ function Card({
   const openTab = useTabsStore((s) => s.open);
   const card = useProjectStore((s) => s.card);
   const drop = useProjectStore((s) => s.drop);
+  const selected = useSelected(noteRef(item.path));
   const [over, setOver] = useState<"before" | "after" | null>(null);
   const value = (
     colourBy === "label" ? item.label : colourBy === "status" ? item.status : ""
@@ -267,6 +231,11 @@ function Card({
     <li
       className={styles.card}
       style={tint ? { ["--card-tint" as string]: tint } : undefined}
+      {...selectable(noteRef(item.path), selected)}
+      // Opening is deliberate: a click only selects, so looking at a card costs nothing.
+      onDoubleClick={(e) => {
+        if (!(e.target as Element).closest("input, textarea, [aria-haspopup]")) openTab(item.path);
+      }}
       data-tinted={tint ? "" : undefined}
       data-out={item.include ? undefined : ""}
       data-over={over ?? undefined}
@@ -311,8 +280,8 @@ function Card({
           <button
             type="button"
             className={styles.cardTitle}
-            onClick={() => openTab(item.path)}
-            title={`Open ${item.name}`}
+            title={`${item.name} — double-click to open`}
+            aria-pressed={selected}
           >
             {item.name}
           </button>

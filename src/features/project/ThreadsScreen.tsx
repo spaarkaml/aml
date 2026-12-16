@@ -2,6 +2,8 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { type CSSProperties, type DragEvent, useState } from "react";
 import { Icon } from "@/app/icons";
 import { InlineField } from "@/app/ui/InlineField";
+import { selectable, useSelected } from "@/features/desk/pick";
+import { noteRef, threadRef } from "@/features/desk/selection";
 import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
 import { useTabsStore } from "@/features/tabs/store";
 import type { BinderItem } from "@/ipc";
@@ -51,6 +53,9 @@ const sameList = (a: string[], b: string[]) =>
  * screen holds nothing of its own either. The manifest keeps the one thing the files cannot
  * say, the order of the lanes. Documents are not reordered from here: the Binder and the
  * Corkboard do that, and a second place to do it would be a second order to keep.
+ *
+ * A lens of the Desk (WP-5.12): a lane's head selects the Thread, a card selects its
+ * document — in every lane it has a card in — and a double-click opens it on the Page.
  */
 export function ThreadsScreen() {
   const project = useProjectStore((s) => s.project);
@@ -259,6 +264,9 @@ function LaneRow({
   onDrop,
 }: LaneRowProps) {
   const [over, setOver] = useState(false);
+  // The lane of documents on no thread is not a Thread, and there is nothing to select.
+  const ref = lane.thread === null ? null : threadRef(lane.thread);
+  const selected = useSelected(ref ?? "");
   const stats = threadStats(columns, lane.thread);
   const loose = columns.reduce((n, c) => n + cellOf(c, null).length, 0);
 
@@ -268,6 +276,7 @@ function LaneRow({
       style={colour ? ({ "--lane-tint": colour } as CSSProperties) : undefined}
       data-over={over ? "" : undefined}
       data-thread={lane.thread ?? ""}
+      data-lane-selected={selected ? "" : undefined}
       data-testid="thread-lane"
       onDragOver={(e: DragEvent<HTMLTableRowElement>) => {
         if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
@@ -289,6 +298,7 @@ function LaneRow({
       <th
         scope="row"
         className={styles.laneHead}
+        {...(ref && !renaming ? selectable(ref, selected) : {})}
         onContextMenu={(e) => {
           if (lane.thread === null) return;
           e.preventDefault();
@@ -392,11 +402,16 @@ function Card({
   onMenu: (at: Point) => void;
 }) {
   const openTab = useTabsStore((s) => s.open);
+  const selected = useSelected(noteRef(item.path));
   const synopsis = firstLine(item.synopsis);
 
   return (
     <li
       className={styles.card}
+      {...selectable(noteRef(item.path), selected)}
+      onDoubleClick={(e) => {
+        if (!(e.target as Element).closest("input, [aria-haspopup]")) openTab(item.path);
+      }}
       data-out={item.include ? undefined : ""}
       data-rel={item.rel}
       data-path={item.path}
@@ -423,8 +438,8 @@ function Card({
             e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ note: item.path, from }));
             e.dataTransfer.effectAllowed = "move";
           }}
-          onClick={() => openTab(item.path)}
-          title={`Open ${item.name}`}
+          title={`${item.name} — double-click to open`}
+          aria-pressed={selected}
         >
           <span className={styles.cardName}>{item.name}</span>
           {synopsis ? <span className={styles.synopsis}>{synopsis}</span> : null}
