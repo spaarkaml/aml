@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BinderItem, Project } from "@/ipc";
 import {
   ALL_LOOSE,
+  binderShows,
   binderWith,
   CARD_COLOURS,
   cardColour,
@@ -366,5 +367,16 @@ describe("colourScale", () => {
   it("has a palette of distinct colours", () => {
     expect(new Set(CARD_COLOURS).size).toBe(CARD_COLOURS.length);
     expect(CARD_COLOURS.length).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe("binderShows", () => {
+  it("is true for a row the Binder has and for one it would draw, false for anything else", () => {
+    const p = { ...book(), bible: "The Salt Road/bible" };
+    expect(binderShows(p, "The Salt Road/part one/01 Arrival.md")).toBe(true);
+    expect(binderShows(p, "The Salt Road/part one/Untitled.md")).toBe(true);
+    // Outside the book, and in its story bible: the Folio tree's to name, not the Binder's.
+    expect(binderShows(p, "Inbox.md")).toBe(false);
+    expect(binderShows(p, "The Salt Road/bible/character/Mara.md")).toBe(false);
   });
 });

@@ -72,6 +72,15 @@
   min-height: 9em;
 }
 
+/* A title in a column is not a title page. */
+.compact .prose :global(h1) {
+  font-size: 1.35em;
+}
+
+.compact .prose :global(h2) {
+  font-size: 1.2em;
+}
+
 :global([data-peek="true"]) .compact .prose {
   font-size: var(--aml-reading-size);
   min-height: 24em;

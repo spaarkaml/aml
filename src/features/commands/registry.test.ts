@@ -14,9 +14,17 @@ describe("matchShortcut", () => {
     ).toBe(true);
     expect(matchShortcut("mod+shift+e", key({ key: "e", metaKey: true }), true)).toBe(false);
   });
+  it("calls the Space bar space, since a shortcut cannot hold a blank", () => {
+    expect(matchShortcut("space", key({ key: " " }), true)).toBe(true);
+    expect(matchShortcut("space", key({ key: " ", shiftKey: true }), true)).toBe(false);
+    expect(matchShortcut("space", key({ key: "s" }), true)).toBe(false);
+  });
 });
 
 describe("formatShortcut", () => {
+  it("writes Space out", () => {
+    expect(formatShortcut("space", true)).toBe("Space");
+  });
   it("renders glyphs on mac and words elsewhere", () => {
     expect(formatShortcut("mod+shift+e", true)).toBe("⇧⌘E");
     expect(formatShortcut("mod+shift+e", false)).toBe("Ctrl+Shift+E");

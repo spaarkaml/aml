@@ -96,4 +96,24 @@ describe("the Note the Desk has selected", () => {
     vi.advanceTimersByTime(SELECT_LOAD_MS * 2);
     expect(transient()).toBeNull();
   });
+
+  it("ends a Peek when what is selected stops being one Note, and when the Layout changes", () => {
+    useDeskStore.getState().select(noteRef("Book/one.md"));
+    useDeskStore.getState().setPeek(true);
+    // From one Note to another is still a look at one Note.
+    useDeskStore.getState().select(noteRef("Book/two.md"));
+    expect(useDeskStore.getState().peek).toBe(true);
+    useDeskStore.getState().toggle(noteRef("Book/one.md"));
+    expect(useDeskStore.getState().peek).toBe(false);
+
+    useDeskStore.getState().select(noteRef("Book/two.md"));
+    useDeskStore.getState().setPeek(true);
+    useDeskStore.getState().clear();
+    expect(useDeskStore.getState().peek).toBe(false);
+
+    useDeskStore.getState().select(noteRef("Book/two.md"));
+    useDeskStore.getState().setPeek(true);
+    useLayoutStore.getState().setLayout("page");
+    expect(useDeskStore.getState().peek).toBe(false);
+  });
 });

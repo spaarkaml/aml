@@ -340,3 +340,36 @@ test("the editor's menus work in the narrow panel", async ({ page }) => {
   await page.keyboard.type("/");
   await expect(page.getByTestId("slash-menu")).toBeVisible();
 });
+
+test("arrows move the selection while Peek is open and the caret is not in the text", async ({
+  page,
+}) => {
+  await select(page, ARRIVAL_REL, "flats went on");
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("panel-right")).toHaveAttribute("data-peek", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("note-body")).toHaveAttribute("data-path", ROAD);
+  await expect(page.getByTestId("panel-right")).toHaveAttribute("data-peek", "true");
+  await expect(page.getByTestId("context-text").locator(".ProseMirror")).toContainText(
+    "Three days east",
+  );
+  expect(await probe(page, (e) => e.view.hasFocus())).toBe(false);
+
+  // Peek is over when what is selected is no longer one Note.
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(page.getByTestId("desk-context")).toHaveAttribute("data-subject", "several");
+  await expect(page.getByTestId("panel-right")).toHaveAttribute("data-peek", "false");
+});
+
+test("Space opens a Context panel that was put away, onto the selection", async ({ page }) => {
+  await select(page, ROAD_REL, ROAD_LINE);
+  await page.keyboard.press(`${mod}+Shift+I`);
+  await expect(page.getByTestId("panel-right")).toHaveCount(0);
+  await page.getByTestId("desk").click({ position: { x: 5, y: 5 } });
+  await title(page, ROAD_REL).click();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("panel-right")).toHaveAttribute("data-peek", "true");
+  await expect(page.getByTestId("context-text").locator(".ProseMirror")).toContainText(
+    "Three days east",
+  );
+});
