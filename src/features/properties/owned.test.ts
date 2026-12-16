@@ -14,6 +14,7 @@ function note(rel: string): BinderItem {
     words: 0,
     synopsis: "",
     label: "",
+    noteType: "",
     status: "",
     threads: [],
   };

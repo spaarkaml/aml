@@ -30,6 +30,7 @@ function item(rel: string, patch: Partial<BinderItem> = {}): BinderItem {
     words: 0,
     synopsis: "",
     label: "",
+    noteType: "",
     status: "",
     threads: [],
     ...patch,

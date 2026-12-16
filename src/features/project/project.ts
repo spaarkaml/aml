@@ -342,6 +342,7 @@ export function binderWith(project: Project, path: string): BinderItem[] {
     words: 0,
     synopsis: "",
     label: "",
+    noteType: "",
     status: "",
     threads: [],
   };

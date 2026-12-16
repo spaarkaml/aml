@@ -23,6 +23,7 @@ const part = (rel: string, over: Partial<BinderItem> = {}): BinderItem => ({
   words: 0,
   synopsis: "",
   label: "",
+  noteType: "",
   status: "",
   threads: [],
   ...over,

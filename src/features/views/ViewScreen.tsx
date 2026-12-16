@@ -5,18 +5,10 @@ import { ContextMenu, type MenuItem } from "@/features/folio/ContextMenu";
 import { useFolioStore } from "@/features/folio/store";
 import { openNoteAt } from "@/features/quickopen/store";
 import type { TreeNode } from "@/ipc";
+import { NoteTable } from "./NoteTable";
 import { useViewsStore } from "./store";
 import styles from "./ViewScreen.module.css";
-import {
-  BUILT_IN,
-  cellText,
-  columnLabel,
-  isEditable,
-  isNumeric,
-  newRowFor,
-  nextSort,
-  sortOf,
-} from "./view";
+import { BUILT_IN, columnLabel, newRowFor, nextSort, sortOf } from "./view";
 
 /** Every folder in the Folio, as paths: where a new row of a View could go. */
 function foldersIn(tree: TreeNode[], out: string[] = []): string[] {
@@ -52,7 +44,6 @@ export function ViewScreen() {
 
   const [query, setQuery] = useState(view?.query ?? "");
   const [naming, setNaming] = useState(false);
-  const [editing, setEditing] = useState<{ path: string; key: string } | null>(null);
   const [adding, setAdding] = useState<{ x: number; y: number } | null>(null);
   const [armed, setArmed] = useState(false);
   const [addingRow, setAddingRow] = useState(false);
@@ -62,7 +53,6 @@ export function ViewScreen() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the signal, not the text
   useEffect(() => {
     setQuery(view?.query ?? "");
-    setEditing(null);
     setArmed(false);
     setAddingRow(false);
   }, [view?.id]);
@@ -76,11 +66,6 @@ export function ViewScreen() {
   const offered = [...BUILT_IN, ...(rows?.keys ?? [])].filter(
     (k, i, all) => !shown.has(k) && all.indexOf(k) === i,
   );
-  const wordsAt = view.columns.findIndex((c) => isNumeric(c));
-  const totalWords =
-    wordsAt === -1
-      ? null
-      : (rows?.rows ?? []).reduce((sum, r) => sum + (Number(r.cells[wordsAt]?.[0]) || 0), 0);
 
   // A View of one Type can gain a note of that Type: the Cast can gain a character.
   const newRow = newRowFor(view.query, foldersIn(tree));
@@ -99,25 +84,6 @@ export function ViewScreen() {
     label: columnLabel(key),
     run: () => void update({ columns: [...view.columns, key] }),
   }));
-
-  // The direction is a fact about the column, so it is the header cell that states it.
-  const ariaSort = (key: string) =>
-    sort.key === key ? (sort.descending ? "descending" : "ascending") : undefined;
-
-  const sortButton = (key: string) => (
-    <button
-      type="button"
-      className={styles.sort}
-      onClick={() => void update({ sort: nextSort(view.sort, key) })}
-      data-sorted={sort.key === key ? (sort.descending ? "descending" : "ascending") : undefined}
-      data-testid={`view-sort-${key}`}
-    >
-      {columnLabel(key)}
-      {sort.key === key ? (
-        <span className={sort.descending ? styles.arrowDown : styles.arrowUp} aria-hidden="true" />
-      ) : null}
-    </button>
-  );
 
   return (
     <div className={styles.screen} data-testid="view-screen">
@@ -256,134 +222,25 @@ export function ViewScreen() {
           <code>{query}</code> matches no notes.
         </p>
       ) : rows && rows.rows.length > 0 ? (
-        <div className={styles.scroller}>
-          <table className={styles.table} data-testid="view-table">
-            <thead>
-              <tr>
-                <th scope="col" aria-sort={ariaSort("title")}>
-                  {sortButton("title")}
-                </th>
-                {view.columns.map((key) => (
-                  <th
-                    key={key}
-                    scope="col"
-                    aria-sort={ariaSort(key)}
-                    data-numeric={isNumeric(key) ? "" : undefined}
-                  >
-                    <span className={styles.heading}>
-                      {sortButton(key)}
-                      <button
-                        type="button"
-                        className={styles.removeColumn}
-                        onClick={() =>
-                          void update({
-                            columns: view.columns.filter((c) => c !== key),
-                            // A sort on a column that is no longer there is a sort on nothing.
-                            sort: sort.key === key ? "" : view.sort,
-                          })
-                        }
-                        aria-label={`Remove the ${columnLabel(key)} column`}
-                        data-testid={`view-remove-${key}`}
-                      >
-                        <Icon name="close" size={11} />
-                      </button>
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.rows.map((row) => (
-                <tr key={row.path} data-testid="view-row" data-path={row.path}>
-                  <th scope="row">
-                    <button
-                      type="button"
-                      className={styles.open}
-                      onClick={() => {
-                        openNoteAt(row.path, null);
-                        close();
-                      }}
-                      title={row.path}
-                      data-testid="view-open"
-                    >
-                      {row.title}
-                    </button>
-                  </th>
-                  {view.columns.map((key, i) => {
-                    const values = row.cells[i] ?? [];
-                    const here = editing?.path === row.path && editing.key === key;
-                    const can = isEditable(key, values);
-                    return (
-                      <td
-                        key={key}
-                        data-numeric={isNumeric(key) ? "" : undefined}
-                        data-key={key}
-                        data-testid="view-cell"
-                      >
-                        {here ? (
-                          <input
-                            className={styles.cellInput}
-                            defaultValue={values[0] ?? ""}
-                            // biome-ignore lint/a11y/noAutofocus: the field replaces the cell that was clicked
-                            autoFocus
-                            aria-label={`${columnLabel(key)} of ${row.title}`}
-                            onBlur={(e) => {
-                              setEditing(null);
-                              const value = e.target.value.trim();
-                              if (value !== (values[0] ?? "")) void setCell(row.path, key, value);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") e.currentTarget.blur();
-                              if (e.key === "Escape") {
-                                // Leave without the blur handler seeing a change.
-                                e.currentTarget.value = values[0] ?? "";
-                                e.currentTarget.blur();
-                              }
-                            }}
-                            data-testid="view-cell-input"
-                          />
-                        ) : can ? (
-                          <button
-                            type="button"
-                            className={styles.cell}
-                            onClick={() => setEditing({ path: row.path, key })}
-                          >
-                            {cellText(key, values)}
-                          </button>
-                        ) : (
-                          <span
-                            className={styles.fixed}
-                            title={
-                              values.length > 1
-                                ? "Several values — edit them in the note"
-                                : undefined
-                            }
-                          >
-                            {cellText(key, values)}
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-            {totalWords !== null ? (
-              <tfoot>
-                <tr>
-                  <th scope="row">Total</th>
-                  {view.columns.map((key, i) => (
-                    <td key={key} data-numeric={isNumeric(key) ? "" : undefined}>
-                      {i === wordsAt ? (
-                        <span data-testid="view-total">{totalWords.toLocaleString("en-AU")}</span>
-                      ) : null}
-                    </td>
-                  ))}
-                </tr>
-              </tfoot>
-            ) : null}
-          </table>
-        </div>
+        <NoteTable
+          prefix="view"
+          columns={view.columns}
+          rows={rows.rows}
+          sort={sort}
+          onSort={(key) => void update({ sort: nextSort(view.sort, key) })}
+          onRemoveColumn={(key) =>
+            void update({
+              columns: view.columns.filter((c) => c !== key),
+              // A sort on a column that is no longer there is a sort on nothing.
+              sort: sort.key === key ? "" : view.sort,
+            })
+          }
+          onOpen={(row) => {
+            openNoteAt(row.path, null);
+            close();
+          }}
+          onSetCell={(row, key, value) => void setCell(row.path, key, value)}
+        />
       ) : null}
 
       {adding ? (
