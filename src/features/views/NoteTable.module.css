@@ -1,0 +1,215 @@
+/* The table a View and the Outliner share (WP-5.12): rows on a surface rather than a grid of
+   boxes, with sortable headings and cells that edit in place. */
+.scroller {
+  overflow-x: auto;
+  border-radius: var(--aml-radius-lg);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--aml-size-md);
+}
+
+.table th,
+.table td {
+  height: calc(var(--aml-row) + var(--aml-space-1));
+  padding: 0 var(--aml-space-2);
+  text-align: left;
+  font-weight: var(--aml-weight-normal);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--aml-highlight);
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table [data-numeric] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table thead th {
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-3);
+  border-bottom: 1px solid var(--aml-muted);
+}
+
+.table tfoot th,
+.table tfoot td {
+  border-top: 1px solid var(--aml-muted);
+  border-bottom: 0;
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-3);
+}
+
+.table tbody tr:hover {
+  background: color-mix(in srgb, var(--aml-highlight) 45%, transparent);
+}
+
+.heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-05);
+}
+
+.table [data-numeric] .heading {
+  flex-direction: row-reverse;
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aml-space-1);
+  padding: var(--aml-space-05) var(--aml-space-1);
+  font: inherit;
+  font-weight: var(--aml-weight-semi);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: default;
+}
+
+.sort:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.sort[data-sorted] {
+  color: var(--aml-text);
+}
+
+/* Which way the column runs, drawn rather than typed. */
+.arrowUp,
+.arrowDown {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: currentcolor;
+  mask: var(--aml-chevron) center / contain no-repeat;
+}
+
+.arrowUp {
+  transform: rotate(180deg);
+}
+
+/* Only there once you are on the column. */
+.removeColumn {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text-3);
+  opacity: 0;
+  cursor: default;
+}
+
+.table thead th:hover .removeColumn,
+.removeColumn:focus-visible {
+  opacity: 1;
+}
+
+.removeColumn:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.open {
+  max-width: 44ch;
+  padding: var(--aml-space-05) var(--aml-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: inherit;
+  font-weight: var(--aml-weight-medium);
+  text-align: left;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-primary);
+  cursor: default;
+}
+
+.open:hover {
+  background: var(--aml-highlight);
+}
+
+/* A cell is a button so that an empty one is still something to click. */
+.cell,
+.fixed {
+  display: block;
+  width: 100%;
+  min-width: 6ch;
+  max-width: 40ch;
+  min-height: var(--aml-row-sm);
+  padding: var(--aml-space-05) var(--aml-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: inherit;
+  text-align: inherit;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  color: var(--aml-text);
+  cursor: default;
+}
+
+.fixed {
+  color: var(--aml-text-2);
+  line-height: var(--aml-row-sm);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.cell:hover {
+  background: var(--aml-highlight);
+}
+
+.cellInput {
+  width: 100%;
+  min-width: 10ch;
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-1);
+  font: inherit;
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: var(--aml-bg);
+  color: var(--aml-text);
+}
+
+/* A part's heading in the Outliner: a line across the table, not a row of the book. */
+.part th {
+  height: var(--aml-row);
+  padding-top: var(--aml-space-2);
+  font-size: var(--aml-size-sm);
+  font-weight: var(--aml-weight-semi);
+  color: var(--aml-text-2);
+  background: color-mix(in srgb, var(--aml-highlight) 55%, transparent);
+}
+
+.table tbody tr[data-selected] {
+  background: color-mix(in srgb, var(--aml-primary) 14%, var(--aml-surface));
+}
+
+.table tbody tr[data-out] .open,
+.table tbody tr[data-out] th[scope="row"] {
+  color: var(--aml-text-3);
+}
+
+/* A title that is not a button: the row is what is clicked. */
+.title {
+  display: inline-block;
+  max-width: 44ch;
+  padding: var(--aml-space-05) var(--aml-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--aml-weight-medium);
+  color: var(--aml-text);
+}

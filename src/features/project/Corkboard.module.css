@@ -208,6 +208,11 @@
    chip this size takes the room the word needs. The list still opens as it is typed in.
    Two rules because the two engines name the arrow differently, and a selector one of them
    does not know would throw away a rule it shared with the other. */
+/* A Type's chip carries the Type's own colour down its edge, as the Browser's badge does. */
+select.chip {
+  box-shadow: inset 3px 0 0 var(--type, transparent);
+}
+
 .chip::-webkit-calendar-picker-indicator {
   width: 0;
   margin: 0;

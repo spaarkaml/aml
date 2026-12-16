@@ -54,6 +54,16 @@ export function selectable(ref: Ref, selected: boolean) {
   };
 }
 
+/**
+ * The element the selection was last put on, when it still stands for the newest thing
+ * selected: the card the ⌥-arrows in Threads move, where one document has a card in each of
+ * its lanes.
+ */
+export function lastPicked(): HTMLElement | null {
+  const cursor = useDeskStore.getState().selection.at(-1);
+  return last?.isConnected && last.dataset.ref === cursor ? last : null;
+}
+
 /** Whether `ref` is selected, for a component. */
 export function useSelected(ref: Ref): boolean {
   return useDeskStore((s) => s.selection.includes(ref));
@@ -114,4 +124,20 @@ export function revealSelection(): void {
     (candidate) => candidate.dataset.ref === cursor,
   );
   el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/**
+ * ⌘A: everything the lens shows, selected. Read from what is on screen like the arrow keys
+ * are, so every lens answers without being asked — a card, a row, a lane's head; each once,
+ * however many places show it. The last one in reading order is the cursor the arrows go on from.
+ */
+export function selectEverything(): boolean {
+  const lens = document.querySelector("[data-desk-lens]");
+  const refs = [...(lens?.querySelectorAll<HTMLElement>("[data-ref]") ?? [])]
+    .filter(onScreen)
+    .map((el) => el.dataset.ref ?? "")
+    .filter((ref, i, all) => ref !== "" && all.indexOf(ref) === i);
+  if (refs.length === 0) return false;
+  useDeskStore.getState().selectOnly(refs);
+  return true;
 }

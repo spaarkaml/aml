@@ -49,11 +49,15 @@ test("a property is edited in one place: the Project section's status is not als
   const section = page.getByTestId("project-context");
   const properties = page.getByTestId("properties-panel");
 
-  // The card's three fields are the Project section's; Properties lists what is left.
+  // The card's fields are the Project section's; Properties lists what is left — which, since
+  // Label was retired (WP-5.12), includes a `label:` a note still has.
   await expect(section.getByTestId("project-context-status")).toHaveValue("drafting");
-  for (const key of ["status", "synopsis", "label"]) {
+  for (const key of ["status", "synopsis"]) {
     await expect(properties.getByRole("textbox", { name: key, exact: true })).toHaveCount(0);
   }
+  await expect(properties.getByRole("textbox", { name: "label", exact: true })).toHaveValue(
+    "Scene",
+  );
   await properties.getByLabel("New property name").fill("pov");
   await properties.getByRole("button", { name: "Add" }).click();
   const pov = properties.getByRole("textbox", { name: "pov", exact: true });

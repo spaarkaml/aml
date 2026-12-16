@@ -4,9 +4,10 @@ import { InlineField } from "@/app/ui/InlineField";
 import { selectable, useSelected } from "@/features/desk/pick";
 import { noteRef } from "@/features/desk/selection";
 import { useTabsStore } from "@/features/tabs/store";
+import { useTypesStore } from "@/features/types/store";
 import type { BinderItem } from "@/ipc";
 import { CardMenu, CardMenuButton, type Point, RenameField } from "./CardMenu";
-import { cardColours } from "./ColourBy";
+import { cardColours, colourValue } from "./ColourBy";
 import styles from "./Corkboard.module.css";
 import { ALL_LOOSE, type Group, groupsOf, LOOSE, valuesOf } from "./project";
 import { type ColourBy, useProjectStore } from "./store";
@@ -20,7 +21,7 @@ const LAST = "loose:end";
  * The Corkboard (WP-5.3): one card per document, grouped by part, in Binder order — moving a
  * card moves the document, because there is only one order and the Binder is it.
  *
- * A card's synopsis, label and status are the note's own front matter (ADR-004), so what is
+ * A card's synopsis, Type and status are the note's own front matter (ADR-004), so what is
  * typed here is legible in the file, in the Properties panel and to anything else that reads
  * markdown. The Corkboard holds nothing of its own.
  *
@@ -37,10 +38,10 @@ export function Corkboard() {
   const [menu, setMenu] = useState<(Point & { path: string }) | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const labels = useId();
   const statuses = useId();
+  const types = useTypesStore((s) => s.list);
   const groups = groupsOf(project);
-  const colours = cardColours(project, colourBy);
+  const colours = cardColours(project, colourBy, types);
 
   if (!project) return null;
 
@@ -79,7 +80,7 @@ export function Corkboard() {
               item={item}
               colourBy={colourBy}
               colours={colours}
-              lists={{ label: labels, status: statuses }}
+              statuses={statuses}
               renaming={renaming === item.path}
               onRenamed={() => setRenaming(null)}
               onMenu={(at) => setMenu({ ...at, path: item.path })}
@@ -88,12 +89,7 @@ export function Corkboard() {
         </Section>
       ))}
 
-      {/* What a label or a status offers while it is typed: the ones this Project already has. */}
-      <datalist id={labels} data-testid="corkboard-labels">
-        {valuesOf(project, "label").map((v) => (
-          <option key={v} value={v} />
-        ))}
-      </datalist>
+      {/* What a status offers while it is typed: the ones this Project already has. */}
       <datalist id={statuses} data-testid="corkboard-statuses">
         {valuesOf(project, "status").map((v) => (
           <option key={v} value={v} />
@@ -203,7 +199,7 @@ function Card({
   item,
   colourBy,
   colours,
-  lists,
+  statuses,
   renaming,
   onRenamed,
   onMenu,
@@ -211,21 +207,19 @@ function Card({
   item: BinderItem;
   colourBy: ColourBy;
   colours: Map<string, string>;
-  /** The ids of the lists a label and a status offer from. */
-  lists: { label: string; status: string };
+  /** The id of the `<datalist>` of statuses already in use. */
+  statuses: string;
   renaming: boolean;
   onRenamed: () => void;
   onMenu: (at: Point) => void;
 }) {
   const openTab = useTabsStore((s) => s.open);
   const card = useProjectStore((s) => s.card);
+  const cell = useProjectStore((s) => s.cell);
   const drop = useProjectStore((s) => s.drop);
   const selected = useSelected(noteRef(item.path));
   const [over, setOver] = useState<"before" | "after" | null>(null);
-  const value = (
-    colourBy === "label" ? item.label : colourBy === "status" ? item.status : ""
-  ).trim();
-  const tint = colours.get(value) ?? null;
+  const tint = colours.get(colourValue(item, colourBy)) ?? null;
 
   return (
     <li
@@ -290,17 +284,11 @@ function Card({
       </div>
       <Synopsis item={item} onSave={(synopsis) => void card(item.path, { synopsis })} />
       <div className={styles.foot}>
-        <Chip
-          value={item.label}
-          placeholder="Label"
-          list={lists.label}
-          testId={`label-${item.rel}`}
-          onSave={(label) => void card(item.path, { label })}
-        />
+        <TypeChip item={item} onSave={(type) => void cell(item.path, "type", type)} />
         <Chip
           value={item.status}
           placeholder="Status"
-          list={lists.status}
+          list={statuses}
           testId={`status-${item.rel}`}
           onSave={(status) => void card(item.path, { status })}
         />
@@ -393,5 +381,34 @@ function Chip({
         }
       }}
     />
+  );
+}
+
+/**
+ * A card's Type: a choice among the Types the Folio has, in the colour each has everywhere
+ * else. Chosen rather than typed because a Type is the id a Template and a View look for, so
+ * a spelling of one's own would be a Type nothing knows.
+ */
+function TypeChip({ item, onSave }: { item: BinderItem; onSave: (type: string) => void }) {
+  const types = useTypesStore((s) => s.list);
+  const known = types.find((t) => t.id === item.noteType);
+  return (
+    <select
+      className={styles.chip}
+      value={item.noteType}
+      aria-label={`Type of ${item.name}`}
+      style={known ? { ["--type" as string]: known.colour } : undefined}
+      data-testid={`type-${item.rel}`}
+      onChange={(e) => onSave(e.target.value)}
+    >
+      <option value="">No type</option>
+      {/* A hand-typed Type the Folio has never seen is still shown, not silently dropped. */}
+      {item.noteType && !known ? <option value={item.noteType}>{item.noteType}</option> : null}
+      {types.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.name}
+        </option>
+      ))}
+    </select>
   );
 }

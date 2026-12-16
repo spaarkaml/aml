@@ -98,6 +98,9 @@ pub struct BinderItem {
     pub synopsis: String,
     pub label: String,
     pub status: String,
+    /// The document's own front-matter `type:`, lower-cased as the index keeps it, or empty
+    /// when it has none (WP-5.12: Type is what colours a card, in place of Label).
+    pub note_type: String,
     /// The plot threads this document is on, in the order its front matter names them.
     pub threads: Vec<String>,
 }
@@ -129,6 +132,7 @@ pub struct NoteCard {
     pub synopsis: String,
     pub label: String,
     pub status: String,
+    pub note_type: String,
     pub threads: Vec<String>,
 }
 
@@ -441,6 +445,7 @@ fn flatten(
             synopsis: card.synopsis,
             label: card.label,
             status: card.status,
+            note_type: card.note_type,
             threads: card.threads,
         });
         flatten(
@@ -910,6 +915,7 @@ mod tests {
                 synopsis: "She reaches the flats".into(),
                 label: String::new(),
                 status: "drafting".into(),
+                note_type: "scene".into(),
                 threads: Vec::new(),
             },
         )]);
@@ -921,6 +927,7 @@ mod tests {
             .unwrap();
         assert_eq!(item.words, 412);
         assert_eq!(item.synopsis, "She reaches the flats");
+        assert_eq!(item.note_type, "scene");
         assert_eq!(item.name, "01 Arrival");
         assert_eq!(p.binder.iter().map(|i| i.words).sum::<u32>(), 412);
     }

@@ -2,8 +2,11 @@ import type { ComponentType } from "react";
 import { AppearancesScreen } from "@/features/project/AppearancesScreen";
 import { ColourBy } from "@/features/project/ColourBy";
 import { Corkboard } from "@/features/project/Corkboard";
+import { Outliner, OutlinerControls } from "@/features/project/Outliner";
 import { ThreadsScreen } from "@/features/project/ThreadsScreen";
 import type { Project } from "@/ipc";
+import type { Direction } from "./moves";
+import { shiftInOutliner, shiftInThreads, shiftOnCorkboard } from "./shift";
 
 /**
  * A lens: one way of laying a Project out in the Desk's centre (WP-5.12).
@@ -26,18 +29,36 @@ export interface Lens {
   Body: ComponentType;
   /** Its own controls, shown in the path bar beside where you are. */
   Controls?: ComponentType;
+  /**
+   * What ⌥ and an arrow do here: moves the selected thing rather than the selection. Returns
+   * whether anything moved. Left out, ⌥-arrows do nothing in this lens.
+   */
+  shift?: (direction: Direction) => boolean;
 }
 
 export const LENSES: Lens[] = [
-  // The Whiteboard goes here, first (WP-7.7); the Outliner goes last.
-  { id: "corkboard", label: "Corkboard", Body: Corkboard, Controls: ColourBy },
-  { id: "threads", label: "Threads", Body: ThreadsScreen },
+  // The Whiteboard goes here, first (WP-7.7).
+  {
+    id: "corkboard",
+    label: "Corkboard",
+    Body: Corkboard,
+    Controls: ColourBy,
+    shift: shiftOnCorkboard,
+  },
+  { id: "threads", label: "Threads", Body: ThreadsScreen, shift: shiftInThreads },
   {
     id: "appearances",
     label: "Appearances",
     // Nothing is seeded (WP-5.9): the lens exists once a story bible has been asked for.
     available: (project) => project.bible !== null,
     Body: AppearancesScreen,
+  },
+  {
+    id: "outliner",
+    label: "Outliner",
+    Body: Outliner,
+    Controls: OutlinerControls,
+    shift: shiftInOutliner,
   },
 ];
 

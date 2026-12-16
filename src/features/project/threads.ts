@@ -167,3 +167,17 @@ export function firstLine(synopsis: string): string {
       .find((l) => l.length > 0) ?? ""
   );
 }
+
+/**
+ * The lane a card moves to when it is sent `by` lanes down (`1`) or up (`-1`) from `from`,
+ * among `lanes` (every thread in lane order, then `null` for the lane of no thread). Undefined
+ * at the top or the bottom, where there is nowhere to go.
+ */
+export function neighbourLane(
+  lanes: Array<string | null>,
+  from: string | null,
+  by: -1 | 1,
+): string | null | undefined {
+  const at = lanes.indexOf(from);
+  return at === -1 ? undefined : lanes[at + by];
+}

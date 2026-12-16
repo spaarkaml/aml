@@ -28,6 +28,7 @@ function item(rel: string, threads: string[] = [], patch: Partial<BinderItem> = 
     words: 0,
     synopsis: "",
     label: "",
+    noteType: "",
     status: "",
     threads,
     ...patch,

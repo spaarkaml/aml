@@ -342,6 +342,7 @@ export function binderWith(project: Project, path: string): BinderItem[] {
     words: 0,
     synopsis: "",
     label: "",
+    noteType: "",
     status: "",
     threads: [],
   };
@@ -384,4 +385,41 @@ export function renamePlan(project: Project, from: string, to: string): RenamePl
 /** The Binder's documents, in order — what a compile would read. */
 export function documentsOf(project: Project | null): BinderItem[] {
   return (project?.binder ?? []).filter((i) => i.kind === "note");
+}
+
+/**
+ * The Binder's order after the documents `rels` (project-relative) each move one place
+ * earlier (`-1`) or later (`1`) among the items that share their part — the ⌥-arrows on the
+ * Corkboard and in the Outliner (WP-5.12). Null when nothing moved.
+ *
+ * Only inside the part: crossing into another would be a file move, and a key that quietly
+ * moves files is not a key anyone presses twice. A part in the way is stepped over whole, and
+ * a run of documents that are all selected moves as a run — each steps past the neighbour that
+ * is not selected, none past another that is — so the selection keeps its own order.
+ */
+export function shiftOrder(project: Project, rels: string[], offset: -1 | 1): string[] | null {
+  const chosen = new Set(
+    rels.filter((rel) => project.binder.some((i) => i.rel === rel && i.kind === "note")),
+  );
+  const before = project.binder.map((i) => i.rel);
+  let order = [...before];
+  // The ones nearest the edge they are heading for go first, so none waits on another.
+  const sequence = offset < 0 ? before : [...before].reverse();
+  for (const rel of sequence) {
+    if (!chosen.has(rel)) continue;
+    const siblings = order.filter((r) => parentRel(r) === parentRel(rel));
+    const here = siblings.indexOf(rel);
+    const next = siblings[here + offset];
+    if (next === undefined || chosen.has(next)) continue;
+    const rest = order.filter((r) => r !== rel);
+    let at = rest.indexOf(next);
+    if (offset > 0) {
+      // After the neighbour, and after anything inside it if it is a part.
+      while (rest[at + 1] !== undefined && isWithinRel(rest[at + 1] as string, next)) at += 1;
+      at += 1;
+    }
+    rest.splice(at, 0, rel);
+    order = rest;
+  }
+  return order.some((r, i) => r !== before[i]) ? order : null;
 }

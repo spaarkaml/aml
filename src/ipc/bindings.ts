@@ -386,6 +386,11 @@ export type BinderItem = {
 	synopsis: string,
 	label: string,
 	status: string,
+	/**
+	 *  The document's own front-matter `type:`, lower-cased as the index keeps it, or empty
+	 *  when it has none (WP-5.12: Type is what colours a card, in place of Label).
+	 */
+	noteType: string,
 	/**  The plot threads this document is on, in the order its front matter names them. */
 	threads: string[],
 };

@@ -43,6 +43,7 @@ const item = (path: string, over: Partial<BinderItem> = {}): BinderItem => ({
   words: 10,
   synopsis: "",
   label: "",
+  noteType: "",
   status: "",
   threads: [],
   ...over,

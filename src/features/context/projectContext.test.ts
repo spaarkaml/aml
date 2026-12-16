@@ -13,6 +13,7 @@ function item(rel: string, kind: "note" | "folder", depth: number, over = {}): B
     words: 0,
     synopsis: "",
     label: "",
+    noteType: "",
     status: "",
     threads: [],
     ...over,
