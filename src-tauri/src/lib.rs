@@ -18,6 +18,7 @@ mod state;
 mod templates;
 mod update;
 mod views;
+mod whiteboards;
 
 use tauri_specta::{collect_commands, collect_events, Builder};
 
@@ -117,6 +118,13 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::sync::sync_open_gui,
             commands::update::update_check,
             commands::update::update_install,
+            commands::whiteboards::whiteboards_list,
+            commands::whiteboards::whiteboard_new,
+            commands::whiteboards::whiteboard_read,
+            commands::whiteboards::whiteboard_write,
+            commands::whiteboards::whiteboard_rename,
+            commands::whiteboards::whiteboard_trash,
+            commands::whiteboards::whiteboards_follow_rename,
         ])
         .events(collect_events![
             folio::watch::FolioChanged,

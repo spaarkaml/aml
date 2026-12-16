@@ -269,6 +269,30 @@ export const commands = {
 	 *  Windows the installer takes over and relaunches AML itself.
 	 */
 	updateInstall: () => typedError<null, UpdateError>(__TAURI_INVOKE("update_install")),
+	/**  The Whiteboards of the Project at `project`, by name. */
+	whiteboardsList: (project: string) => typedError<WhiteboardInfo[], FolioError>(__TAURI_INVOKE("whiteboards_list", { project })),
+	/**
+	 *  A free name for a new Whiteboard in `project` and the path it will have. Nothing is
+	 *  written: the file, and the `whiteboards/` folder, are made by the first `whiteboard_write`.
+	 */
+	whiteboardNew: (project: string, name: string) => typedError<WhiteboardInfo, FolioError>(__TAURI_INVOKE("whiteboard_new", { project, name })),
+	/**  One Whiteboard's SVG and the mtime a write must name. */
+	whiteboardRead: (path: string) => typedError<WhiteboardFile, FolioError>(__TAURI_INVOKE("whiteboard_read", { path })),
+	/**
+	 *  Writes a Whiteboard atomically, and only if the file on disk is the one the caller holds:
+	 *  `expected_mtime` is the mtime last read, or null for a Whiteboard with no file yet.
+	 *  Refused with `conflict` otherwise, and nothing is written.
+	 */
+	whiteboardWrite: (path: string, text: string, expectedMtime: number | null) => typedError<WhiteboardInfo, FolioError>(__TAURI_INVOKE("whiteboard_write", { path, text, expectedMtime })),
+	whiteboardRename: (path: string, name: string) => typedError<WhiteboardInfo, FolioError>(__TAURI_INVOKE("whiteboard_rename", { path, name })),
+	/**  Moves a Whiteboard to the OS Trash. */
+	whiteboardTrash: (path: string) => typedError<null, FolioError>(__TAURI_INVOKE("whiteboard_trash", { path })),
+	/**
+	 *  After a Note in `project` was renamed or moved: rewrites the Note cards that name `from`
+	 *  (Project-relative; a folder carries everything under it) to name `to`. Returns how many
+	 *  Whiteboards were rewritten.
+	 */
+	whiteboardsFollowRename: (project: string, from: string, to: string) => typedError<number, FolioError>(__TAURI_INVOKE("whiteboards_follow_rename", { project, from, to })),
 };
 
 /** Events */
@@ -860,6 +884,24 @@ export type ViewRows = {
 	total: number,
 	/**  Set when the query could not be parsed; `rows` is then empty. */
 	error: string | null,
+};
+
+/**  A Whiteboard's file: the whole SVG, and the mtime a later write has to name. */
+export type WhiteboardFile = {
+	name: string,
+	path: string,
+	text: string,
+	mtime: number,
+};
+
+/**  A Whiteboard as a list shows it. */
+export type WhiteboardInfo = {
+	/**  The file's name without `.svg`: what the user called it. */
+	name: string,
+	/**  Folio-relative path of the file. */
+	path: string,
+	/**  Milliseconds, as a note's is; 0 for a Whiteboard that has a name and no file yet. */
+	mtime: number,
 };
 
 /* Tauri Specta runtime */

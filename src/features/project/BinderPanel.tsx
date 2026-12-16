@@ -4,6 +4,7 @@ import { InlineField } from "@/app/ui/InlineField";
 import { useEditorStore } from "@/features/editor/store";
 import { useBrowserStore } from "@/features/folio/browserStore";
 import { useTabsStore } from "@/features/tabs/store";
+import { WhiteboardsButton } from "@/features/whiteboard/WhiteboardsButton";
 import type { BinderItem } from "@/ipc";
 import styles from "./BinderPanel.module.css";
 import { CardMenu, type Point, RenameField } from "./CardMenu";
@@ -169,6 +170,7 @@ export function BinderPanel() {
             + Story Bible
           </button>
         )}
+        <WhiteboardsButton project={project.path} />
       </div>
 
       {rows.length === 0 && !adding ? (

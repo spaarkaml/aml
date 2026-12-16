@@ -63,9 +63,16 @@ export type Tone =
   | "rust"
   | "olive"
   | "cyan"
-  | "slate";
+  | "slate"
+  // The two highlight tones an idea can be on that are not also a shape's colour (WP-7.7).
+  | "yellow"
+  | "orange";
 
-export const TONES: Tone[] = [
+/** A tone a shape, a link or a group can be drawn in: one with a literal of its own. */
+export type ShapeTone = Exclude<Tone, "neutral" | "yellow" | "orange">;
+
+/** The palette the diagram editor offers. An idea's tones are `IDEA_TONES`, further down. */
+export const TONES: (ShapeTone | "neutral")[] = [
   "neutral",
   "teal",
   "salmon",
@@ -88,7 +95,7 @@ export const TONES: Tone[] = [
  * distinguishable from one another; `neutral` is the only one that follows the reader's
  * light/dark setting, because it is structure rather than a decision.
  */
-export const TONE_HEX: Record<Exclude<Tone, "neutral">, string> = {
+export const TONE_HEX: Record<ShapeTone, string> = {
   teal: "#006078",
   salmon: "#e37c78",
   purple: "#7a5c9e",
@@ -103,9 +110,42 @@ export const TONE_HEX: Record<Exclude<Tone, "neutral">, string> = {
   slate: "#6d7b8c",
 };
 
+/** The four highlight tones (WP-3.11), which are what an idea on a Whiteboard is written on. */
+export type MarkTone = "yellow" | "blue" | "green" | "orange";
+
+/** What an idea can be on: one of the marks, or plain paper. */
+export const IDEA_TONES: (MarkTone | "neutral")[] = [
+  "yellow",
+  "blue",
+  "green",
+  "orange",
+  "neutral",
+];
+
+/**
+ * The literal each mark resolves to when a Whiteboard is read outside AML: `--aml-mark-*` as
+ * `tokens.css` has them, for Paper and for Ink. A mark is a background, and the text on it
+ * is the reader's ink, so — unlike a shape's tone — it has to follow the reader's light/dark
+ * setting or the words would stop being legible. `pnpm contrast` holds every pair to 4.5:1,
+ * and `model.test.ts` holds these to the tokens.
+ */
+export const MARK_HEX: Record<MarkTone, { paper: string; ink: string }> = {
+  yellow: { paper: "#ffe9a8", ink: "#6a5a1e" },
+  blue: { paper: "#cfe4fb", ink: "#234a63" },
+  green: { paper: "#cfeacd", ink: "#2a5236" },
+  orange: { paper: "#ffdcb5", ink: "#6b4620" },
+};
+
+/**
+ * What a node on a Whiteboard can be besides a shape (WP-7.7): an **idea**, a card of text
+ * that exists only there. It is not in `KINDS` because it is not a shape the diagram editor
+ * offers; an AML that has never heard of it reads the unknown kind as a `note`.
+ */
+export type BoardKind = NodeKind | "idea";
+
 export interface DiagramNode {
   id: string;
-  kind: NodeKind;
+  kind: BoardKind;
   /** Top-left corner and size, in diagram units (which are CSS px at zoom 1). */
   x: number;
   y: number;
@@ -113,6 +153,20 @@ export interface DiagramNode {
   h: number;
   tone: Tone;
   text: string;
+  /**
+   * The Note this card stands for, as a path relative to the Project folder (WP-7.7). With
+   * one, `text`, `sub`, `meta`, `icon` and `tone` are what the Note said the last time the
+   * file was saved — the Note is the truth, and these are what the picture shows without AML.
+   */
+  ref?: string;
+  /** The Note's synopsis, as baked. */
+  sub?: string;
+  /** The small line under it, as baked: a document's status, a story-bible Note's Type. */
+  meta?: string;
+  /** How the card is drawn: a document's card, or the pill a story-bible Note gets. */
+  face?: "bible";
+  /** The Type's icon, as baked, for a story-bible Note that has one. */
+  icon?: string;
 }
 
 export interface DiagramEdge {
@@ -150,6 +204,11 @@ export interface Diagram {
   groups: DiagramGroup[];
   nodes: DiagramNode[];
   edges: DiagramEdge[];
+  /**
+   * Set for a Whiteboard (WP-7.7): a file of its own with no page, rather than a note's
+   * diagram. Absent — not `false` — on a diagram, so nothing about one changes.
+   */
+  board?: true;
 }
 
 /** Where a new thing lands and how far a drag or a nudge moves: a small grid, so drawings stay tidy. */
@@ -157,6 +216,11 @@ export const GRID = 4;
 
 export function emptyDiagram(): Diagram {
   return { x: 0, y: 0, width: 720, height: 520, groups: [], nodes: [], edges: [] };
+}
+
+/** A Whiteboard with nothing on it. Its page is never drawn: `extent` decides it on save. */
+export function emptyBoard(): Diagram {
+  return { ...emptyDiagram(), board: true };
 }
 
 export type Family = "Basics" | "People" | "Mind" | "World";
@@ -243,6 +307,17 @@ export const KINDS: Record<NodeKind, KindInfo> = {
   note: { label: "Note", family: "World", w: 168, h: 44, tone: "neutral", placeholder: "Note" },
 };
 
+/** An idea as it starts: the width of a card, one line tall, on the first of the marks. */
+export const IDEA: { w: number; h: number; tone: MarkTone } = { w: 168, h: 40, tone: "yellow" };
+
+/** A Note's card as it starts; its height follows what it has to show (`shapes.ts::fittedSize`). */
+export const NOTE_CARD = { w: 188, h: 44 };
+
+/** The defaults for any kind a node can be, a shape or an idea. */
+export function kindInfo(kind: BoardKind): { w: number; h: number; tone: Tone } {
+  return kind === "idea" ? IDEA : KINDS[kind];
+}
+
 /**
  * `leads` and `directed` are drawn alike and mean different things: one says only that this
  * comes before that, the other claims an influence. A new link is the one that claims least.
@@ -285,6 +360,33 @@ export function addNode(d: Diagram, kind: NodeKind, x: number, y: number): [Diag
     h: info.h,
     tone: info.tone,
     text: info.placeholder,
+  };
+  return [{ ...d, nodes: [...d.nodes, node] }, id];
+}
+
+/**
+ * An idea, set down with its top-left corner at `at`: unlike a shape it is placed where its
+ * text will start, because the next one goes under it or beside it and they should line up.
+ */
+export function addIdea(
+  d: Diagram,
+  text: string,
+  at: { x: number; y: number },
+  tone: MarkTone | "neutral" = IDEA.tone,
+): [Diagram, string] {
+  const id = nextId(
+    "n",
+    d.nodes.map((n) => n.id),
+  );
+  const node: DiagramNode = {
+    id,
+    kind: "idea",
+    x: Math.round(at.x),
+    y: Math.round(at.y),
+    w: IDEA.w,
+    h: IDEA.h,
+    tone,
+    text,
   };
   return [{ ...d, nodes: [...d.nodes, node] }, id];
 }

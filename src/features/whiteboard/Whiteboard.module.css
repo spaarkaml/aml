@@ -1,0 +1,320 @@
+/* A Whiteboard takes the page as a View does (ADR-013), but edge to edge: the canvas is the
+   point of it, so the head is one quiet row and everything under it is the stage. */
+.screen {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--aml-bg);
+}
+
+.head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  padding: var(--aml-space-2) var(--aml-space-4);
+}
+
+.name {
+  margin: 0;
+  padding: 0 var(--aml-space-1);
+  height: var(--aml-row);
+  font: inherit;
+  font-size: var(--aml-size-lg);
+  font-weight: var(--aml-weight-semi);
+  color: var(--aml-text);
+  border: 0;
+  border-radius: var(--aml-radius-sm);
+  background: transparent;
+  cursor: default;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name:hover {
+  background: var(--aml-highlight);
+}
+
+.nameField {
+  width: 28ch;
+  height: var(--aml-row);
+}
+
+.state,
+.stateError {
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+  white-space: nowrap;
+}
+
+.stateError {
+  color: var(--aml-callout-danger);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.tool,
+.toolOn,
+.danger {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: var(--aml-row);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: transparent;
+  color: var(--aml-text-2);
+  cursor: default;
+  white-space: nowrap;
+}
+
+.tool:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.toolOn {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+  font-weight: var(--aml-weight-medium);
+}
+
+.danger {
+  background: color-mix(in srgb, var(--aml-accent) 18%, var(--aml-surface));
+  color: var(--aml-text);
+}
+
+.close {
+  flex: 0 0 auto;
+  width: var(--aml-row);
+  height: var(--aml-row);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: transparent;
+  color: var(--aml-text-3);
+  cursor: default;
+}
+
+.close:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+/* Said once, between the head and the stage, and gone as soon as it is answered. */
+.stale {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  margin: 0 var(--aml-space-4) var(--aml-space-2);
+  padding: var(--aml-space-2) var(--aml-space-3);
+  border-radius: var(--aml-radius-lg);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-1);
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text);
+}
+
+.stale span {
+  flex: 1 1 auto;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+
+/* The stage fills whatever it is put in. It is the offset parent of a card's text while it
+   is being typed, and of the bar under the selection. */
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--aml-bg);
+  outline: none;
+}
+
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--aml-space-4);
+  width: max-content;
+  max-width: calc(100% - var(--aml-space-8));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--aml-space-2);
+  padding: var(--aml-space-15) var(--aml-space-2);
+  border-radius: var(--aml-radius-lg);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-2);
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text);
+}
+
+.barText {
+  color: var(--aml-text-2);
+  white-space: nowrap;
+}
+
+.barButton,
+.barIcon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--aml-row-sm);
+  padding: 0 var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+  cursor: default;
+  white-space: nowrap;
+}
+
+.barButton:disabled {
+  color: var(--aml-text-3);
+}
+
+.barIcon {
+  width: var(--aml-row-sm);
+  padding: 0;
+  background: transparent;
+  color: var(--aml-text-3);
+}
+
+.barIcon:hover {
+  background: var(--aml-highlight);
+  color: var(--aml-text);
+}
+
+.barField {
+  height: var(--aml-row-sm);
+  min-width: 0;
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text);
+  background: var(--aml-bg);
+  border: 1px solid var(--aml-muted);
+  border-radius: var(--aml-radius-sm);
+  padding: 0 var(--aml-space-15);
+}
+
+.swatches {
+  display: flex;
+  gap: var(--aml-space-1);
+}
+
+.swatch,
+.swatchOn {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--aml-radius-pill);
+  border: 1px solid var(--aml-muted);
+  cursor: default;
+  padding: 0;
+}
+
+.swatchOn {
+  border: 2px solid var(--aml-text);
+}
+
+/* Place a Note: a card that drops from the head, over the stage's top-right corner. */
+.picker {
+  position: absolute;
+  top: var(--aml-space-1);
+  right: var(--aml-space-4);
+  width: 320px;
+  max-width: calc(100% - var(--aml-space-8));
+  max-height: calc(100% - var(--aml-space-6));
+  display: flex;
+  flex-direction: column;
+  gap: var(--aml-space-2);
+  padding: var(--aml-space-2);
+  border-radius: var(--aml-radius-lg);
+  background: var(--aml-surface);
+  box-shadow: var(--aml-shadow-3);
+}
+
+.pickerField {
+  flex: 0 0 auto;
+  height: var(--aml-row);
+  font: inherit;
+  font-size: var(--aml-size-md);
+  color: var(--aml-text);
+  background: var(--aml-bg);
+  border: 1px solid var(--aml-muted);
+  border-radius: var(--aml-radius);
+  padding: 0 var(--aml-space-2);
+}
+
+.pickerRows {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.pickerGroup {
+  padding: var(--aml-space-2) var(--aml-space-2) var(--aml-space-1);
+  font-size: var(--aml-size-xs);
+  font-weight: var(--aml-weight-semi);
+  color: var(--aml-text-3);
+}
+
+.pickerRow {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: var(--aml-space-2);
+  min-height: var(--aml-row);
+  padding: var(--aml-space-1) var(--aml-space-2);
+  font: inherit;
+  font-size: var(--aml-size-sm);
+  text-align: left;
+  border: 0;
+  border-radius: var(--aml-radius);
+  background: transparent;
+  color: var(--aml-text);
+  cursor: default;
+}
+
+.pickerRow:hover {
+  background: var(--aml-highlight);
+}
+
+.pickerTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickerMeta {
+  flex: 0 0 auto;
+  font-size: var(--aml-size-xs);
+  color: var(--aml-text-3);
+}
+
+.pickerEmpty {
+  margin: var(--aml-space-2);
+  font-size: var(--aml-size-sm);
+  color: var(--aml-text-3);
+}

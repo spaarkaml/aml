@@ -962,7 +962,10 @@ function mockBinder(project: string) {
   const walk = (children: TreeNode[], depth: number, excluded: boolean) => {
     // The story bible is about the book, not in it: its folder is not part of the Binder.
     const kept = [...children].filter(
-      (c) => c.kind !== "file" && !(c.kind === "folder" && relOf(c.path) === m.bible),
+      (c) =>
+        c.kind !== "file" &&
+        !(c.kind === "folder" && relOf(c.path) === m.bible) &&
+        !(c.kind === "folder" && relOf(c.path).toLowerCase() === "whiteboards"),
     );
     kept.sort((a, b) => {
       const ia = order.get(relOf(a.path)) ?? Number.MAX_SAFE_INTEGER;
@@ -1338,6 +1341,144 @@ function mockGraph(focus: string | null, depth: number) {
     total: paths.length,
     truncated: false,
   };
+}
+
+// ---------------------------------------------------------------- Whiteboards (WP-7.7)
+// One block, mirroring `src-tauri/src/whiteboards.rs`: a Whiteboard is an `.svg` in a
+// Project's `whiteboards/` folder, written only over the copy the caller last read. They are
+// kept out of the mock's tree, as the Binder keeps the real folder out of the book.
+
+const whiteboards = new Map<string, { text: string; mtime: number }>();
+let whiteboardClock = 1_700_000_100_000;
+if (typeof window !== "undefined") {
+  // Exposed for e2e: what was written, and a way to play the other machine's part.
+  (window as unknown as { __amlMockWhiteboards: typeof whiteboards }).__amlMockWhiteboards =
+    whiteboards;
+}
+
+function whiteboardAt(path: string): { project: string; name: string } {
+  const m = /^(.+)\/whiteboards\/([^/]+)\.svg$/.exec(path);
+  const project = m?.[1] ?? "";
+  const name = m?.[2] ?? "";
+  const plain = !path.includes("\\") && !path.split("/").some((p) => p === "." || p === "..");
+  if (!m || !plain || name.startsWith(".") || !manifests.has(project)) {
+    throw { kind: "invalidPath", detail: path };
+  }
+  return { project, name };
+}
+
+function whiteboardsOf(project: string) {
+  if (!manifests.has(project)) throw { kind: "invalidPath", detail: project };
+  return [...whiteboards]
+    .filter(([path]) => path.startsWith(`${project}/whiteboards/`))
+    .map(([path, file]) => ({ name: whiteboardAt(path).name, path, mtime: file.mtime }))
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+}
+
+function whiteboardName(raw: string): string | null {
+  const name = raw
+    .replace(/[/\\:*?"<>|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[. ]+/, "")
+    .replace(/[. ]+$/, "")
+    .slice(0, 80);
+  return name || null;
+}
+
+/** `rewrite_refs`: the cards that name `from`, or something under it, name `to` instead. */
+function mockRewriteRefs(svg: string, from: string, to: string): string | null {
+  const open = svg.indexOf('<metadata id="aml-diagram"');
+  const start = open === -1 ? -1 : svg.indexOf(">", open) + 1;
+  const end = start <= 0 ? -1 : svg.indexOf("</metadata>", start);
+  if (end === -1) return null;
+  let changed = false;
+  const lines = svg
+    .slice(start, end)
+    .split("\n")
+    .map((line) => {
+      if (!line.trimStart().startsWith("node ")) return line;
+      const plain = line.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+      const next = plain.replace(/ ref="((?:[^"\\]|\\.)*)"/, (whole, raw: string) => {
+        const ref = raw.replace(/\\(.)/g, (_m, ch: string) => (ch === "n" ? "\n" : ch));
+        const moved =
+          ref === from ? to : ref.startsWith(`${from}/`) ? to + ref.slice(from.length) : null;
+        if (moved === null) return whole;
+        changed = true;
+        return ` ref="${moved.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+      });
+      return next.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    });
+  return changed ? svg.slice(0, start) + lines.join("\n") + svg.slice(end) : null;
+}
+
+function mockWhiteboard(cmd: string, a: Record<string, unknown>): unknown {
+  switch (cmd) {
+    case "whiteboards_list":
+      return whiteboardsOf(String(a.project));
+    case "whiteboard_new": {
+      const project = String(a.project);
+      const taken = whiteboardsOf(project).map((w) => w.name.toLowerCase());
+      const base = whiteboardName(String(a.name)) ?? "Whiteboard";
+      let name = base;
+      for (let n = 2; taken.includes(name.toLowerCase()); n += 1) name = `${base} ${n}`;
+      // Only a name: nothing is made until the first write.
+      return { name, path: `${project}/whiteboards/${name}.svg`, mtime: 0 };
+    }
+    case "whiteboard_read": {
+      const path = String(a.path);
+      const { name } = whiteboardAt(path);
+      const file = whiteboards.get(path);
+      if (!file) throw { kind: "notFound", detail: path };
+      return { name, path, text: file.text, mtime: file.mtime };
+    }
+    case "whiteboard_write": {
+      const path = String(a.path);
+      const { name } = whiteboardAt(path);
+      const disk = whiteboards.get(path)?.mtime ?? null;
+      const expected = a.expectedMtime == null ? null : Number(a.expectedMtime);
+      if (disk !== expected) throw { kind: "conflict", detail: { disk_mtime: disk ?? 0 } };
+      whiteboardClock += 1;
+      whiteboards.set(path, { text: String(a.text), mtime: whiteboardClock });
+      return { name, path, mtime: whiteboardClock };
+    }
+    case "whiteboard_rename": {
+      const path = String(a.path);
+      const { project } = whiteboardAt(path);
+      const file = whiteboards.get(path);
+      if (!file) throw { kind: "notFound", detail: path };
+      const name = whiteboardName(String(a.name));
+      if (!name) throw { kind: "invalidPath", detail: String(a.name) };
+      const to = `${project}/whiteboards/${name}.svg`;
+      const clash = whiteboardsOf(project).some(
+        (w) => w.path !== path && w.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (clash) throw { kind: "alreadyExists", detail: to };
+      whiteboards.delete(path);
+      whiteboards.set(to, file);
+      return { name, path: to, mtime: file.mtime };
+    }
+    case "whiteboard_trash": {
+      const path = String(a.path);
+      whiteboardAt(path);
+      if (!whiteboards.delete(path)) throw { kind: "notFound", detail: path };
+      return null;
+    }
+    case "whiteboards_follow_rename": {
+      let rewritten = 0;
+      for (const w of whiteboardsOf(String(a.project))) {
+        const file = whiteboards.get(w.path);
+        const next = file ? mockRewriteRefs(file.text, String(a.from), String(a.to)) : null;
+        if (next === null) continue;
+        whiteboardClock += 1;
+        whiteboards.set(w.path, { text: next, mtime: whiteboardClock });
+        rewritten += 1;
+      }
+      return rewritten;
+    }
+    default:
+      throw new Error(`dev mock: unhandled command ${cmd}`);
+  }
 }
 
 export function installDevMocks(): void {
@@ -2155,6 +2296,14 @@ export function installDevMocks(): void {
         return (window as unknown as { __amlMockUpdate?: MockUpdate }).__amlMockUpdate ?? null;
       case "update_install":
         throw { kind: "install", detail: "a browser tab has no bundle to replace" };
+      case "whiteboards_list":
+      case "whiteboard_new":
+      case "whiteboard_read":
+      case "whiteboard_write":
+      case "whiteboard_rename":
+      case "whiteboard_trash":
+      case "whiteboards_follow_rename":
+        return mockWhiteboard(cmd, a);
       case "plugin:event|listen":
         return 1;
       case "plugin:event|unlisten":

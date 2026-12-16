@@ -19,3 +19,4 @@ pub mod tags;
 pub mod templates;
 pub mod update;
 pub mod views;
+pub mod whiteboards;

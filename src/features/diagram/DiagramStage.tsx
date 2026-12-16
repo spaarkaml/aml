@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { DiagramBody } from "./DiagramBody";
 import styles from "./DiagramScreen.module.css";
-import { stylesheet } from "./format";
+import type { Page, StageExtras, View } from "./editing";
+import { editorMarks, stylesheet } from "./format";
 import {
+  type BoardKind,
   type Box,
   centre,
   contains,
@@ -26,8 +28,51 @@ import {
   union,
   within,
 } from "./selection";
-import { edgeGeometry, LINE_HEIGHT, TEXT_SIZE, wrapText } from "./shapes";
+import { edgeGeometry, IDEA_TEXT, labelBox, wrapText } from "./shapes";
 import { useDiagramStore } from "./store";
+
+/**
+ * What the stage needs of whoever owns the drawing — the note's diagram editor, or a
+ * Whiteboard (WP-7.7). Written as methods so that an owner whose tools are a narrower set of
+ * kinds is still one of these.
+ */
+export interface StageState extends StageExtras {
+  doc: Diagram;
+  tool: BoardKind | "select";
+  lastKind: BoardKind;
+  selection: Selection;
+  editing: string | null;
+  linking: string | null;
+  confirming: boolean;
+  home: Page;
+  select(selection: Selection): void;
+  setEditing(id: string | null): void;
+  setLinking(id: string | null): void;
+  keepEditing(): void;
+  apply(next: Diagram, gesture?: string): void;
+  commit(): void;
+  place(kind: BoardKind, x: number, y: number): void;
+  link(from: string, to: string): void;
+  patchNode(id: string, patch: Partial<DiagramNode>, gesture?: string): void;
+  patchGroup(id: string, patch: Partial<DiagramGroup>, gesture?: string): void;
+}
+
+/** A zustand store, as far as the stage is concerned: something to read and to subscribe to. */
+export interface StageStore {
+  <T>(selector: (state: StageState) => T): T;
+  getState(): StageState;
+}
+
+/**
+ * The stage with no page (WP-7.7): a Whiteboard. The drawing is the same drawing; what
+ * changes is what stands round it — dots in every direction instead of a sheet with edges.
+ */
+export interface BoardStage {
+  /** Note cards whose Note cannot be found just now. Shown, never written to the file. */
+  missing?: ReadonlySet<string>;
+  /** Told where the stage is looking whenever that changes, so it can be remembered. */
+  onView?: (view: View) => void;
+}
 
 const HANDLE = 5;
 const MIN = 36;
@@ -47,12 +92,6 @@ function snap(v: number): number {
 }
 
 interface Point {
-  x: number;
-  y: number;
-}
-
-interface View {
-  scale: number;
   x: number;
   y: number;
 }
@@ -133,20 +172,30 @@ export function focusInspectorText(): void {
  * replaces the placeholder and on an old one the first key replaces the name — and the arrow
  * keys are there for anyone who wanted to amend it instead.
  */
-function LabelEditor({ node, view }: { node: DiagramNode; view: View }) {
+function LabelEditor({ node, view, store }: { node: DiagramNode; view: View; store: StageStore }) {
   const field = useRef<HTMLTextAreaElement>(null);
+  // An idea is words rather than a name: it opens with the caret after them, to go on.
+  const idea = node.kind === "idea";
   useEffect(() => {
-    field.current?.focus();
-    field.current?.select();
-  }, []);
+    const el = field.current;
+    if (!el) return;
+    el.focus();
+    if (idea) el.setSelectionRange(el.value.length, el.value.length);
+    else el.select();
+  }, [idea]);
 
   // The same arithmetic the drawing wraps with, so the caret sits where the line will be.
-  const inset = node.kind === "event" ? 20 : 9;
-  const lines = Math.max(1, wrapText(node.text, node.w - inset * 2).length);
-  const line = LINE_HEIGHT * view.scale;
+  const box = labelBox(node);
+  const inset = box.inset;
+  const lines = Math.max(
+    1,
+    wrapText(node.text, node.w - inset * 2, box.size, idea ? IDEA_TEXT.limit : undefined).length,
+  );
+  const line = box.line * view.scale;
   const height = node.h * view.scale;
+  const above = box.top === null ? Math.max(0, (height - lines * line) / 2) : box.top * view.scale;
   const finish = () => {
-    const s = useDiagramStore.getState();
+    const s = store.getState();
     // Only if this is still the label being edited: placing the next shape has already moved on.
     if (s.editing === node.id) s.setEditing(null);
   };
@@ -164,21 +213,29 @@ function LabelEditor({ node, view }: { node: DiagramNode; view: View }) {
         top: node.y * view.scale + view.y,
         width: node.w * view.scale,
         height,
-        padding: `${Math.max(0, (height - lines * line) / 2)}px ${inset * view.scale}px 0`,
-        fontSize: TEXT_SIZE * view.scale,
+        padding: `${above}px ${inset * view.scale}px 0`,
+        fontSize: box.size * view.scale,
         lineHeight: `${line}px`,
+        ...(idea ? { textAlign: box.align, fontWeight: box.weight } : {}),
       }}
       onChange={(e) =>
-        useDiagramStore
-          .getState()
-          .patchNode(node.id, { text: e.target.value }, `text:node:${node.id}`)
+        store.getState().patchNode(node.id, { text: e.target.value }, `text:node:${node.id}`)
       }
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        const chain = store.getState().chain;
         // Enter finishes, as it does in a table cell; Shift+Enter is how a label gets a
         // second line. Escape is handled with every other field's, by the editor itself.
-        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+        if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
-          finish();
+          // On a Whiteboard finishing one card starts the next: under it for Return, and
+          // beside it and linked from it for Tab.
+          if (chain) chain(node.id, "below");
+          else finish();
+        } else if (e.key === "Tab" && !e.shiftKey && chain) {
+          e.preventDefault();
+          e.stopPropagation();
+          chain(node.id, "linked");
         }
       }}
       onBlur={finish}
@@ -199,14 +256,22 @@ function LabelEditor({ node, view }: { node: DiagramNode; view: View }) {
  * in — handles, shapes, links, groups, the page — is one list you can read instead of whatever
  * the DOM happened to stack.
  */
-export function DiagramStage() {
-  const doc = useDiagramStore((s) => s.doc);
-  const tool = useDiagramStore((s) => s.tool);
-  const selection = useDiagramStore((s) => s.selection);
-  const editing = useDiagramStore((s) => s.editing);
-  const linking = useDiagramStore((s) => s.linking);
-  const home = useDiagramStore((s) => s.home);
-  const store = useDiagramStore;
+export function DiagramStage({
+  store = useDiagramStore,
+  board,
+}: {
+  /** Whose drawing this is. The note's diagram editor's, unless told otherwise. */
+  store?: StageStore;
+  /** Given for a Whiteboard: the same stage, with no page. */
+  board?: BoardStage;
+}) {
+  const doc = store((s) => s.doc);
+  const tool = store((s) => s.tool);
+  const selection = store((s) => s.selection);
+  const editing = store((s) => s.editing);
+  const linking = store((s) => s.linking);
+  const home = store((s) => s.home);
+  const pageless = board !== undefined;
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
   const [view, setView] = useState<View>({ scale: 1, x: 40, y: 40 });
@@ -222,6 +287,11 @@ export function DiagramStage() {
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
+    // Whoever asked may already know where to look: the camera this was left with.
+    if (home.view) {
+      setView(home.view);
+      return;
+    }
     const box = el.getBoundingClientRect();
     if (!box.width) return;
     const scale = Math.max(
@@ -239,15 +309,18 @@ export function DiagramStage() {
   // to ask where a shape ended up — the same arrangement `__amlGraphAt` uses for the graph.
   const viewRef = useRef(view);
   viewRef.current = view;
+  const onView = board?.onView;
+  useEffect(() => {
+    onView?.(view);
+  }, [onView, view]);
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (
-      window as unknown as {
-        __amlDiagramAt?: (id: string) => { x: number; y: number; w: number; h: number } | null;
-      }
-    ).__amlDiagramAt = (id) => {
+    type Where = (id: string) => { x: number; y: number; w: number; h: number } | null;
+    (window as unknown as Record<string, Where>)[
+      pageless ? "__amlWhiteboardAt" : "__amlDiagramAt"
+    ] = (id) => {
       const box = svg.current?.getBoundingClientRect();
-      const n = useDiagramStore.getState().doc.nodes.find((it) => it.id === id);
+      const n = store.getState().doc.nodes.find((it) => it.id === id);
       if (!box || !n) return null;
       const v = viewRef.current;
       return {
@@ -257,7 +330,7 @@ export function DiagramStage() {
         h: n.h * v.scale,
       };
     };
-  }, []);
+  }, [store, pageless]);
 
   // Scrolling is attached by hand because React's wheel listener is passive, and a pinch has
   // to be kept from zooming the whole window. The link graph's rules, so the two canvases in
@@ -314,8 +387,13 @@ export function DiagramStage() {
   // keeps its keys to itself — and it must not be taken from a field that is being typed in,
   // or from a button it is about to press.
   useEffect(() => {
+    // A Whiteboard shares the window with whatever else is open — a note being written, soon
+    // — so there Space is only the stage's while the keys are the Whiteboard's.
+    const here = () =>
+      !pageless ||
+      svg.current?.closest("[data-diagram-panel]")?.contains(document.activeElement) === true;
     const free = (e: KeyboardEvent) =>
-      e.key === " " && !isField(e.target) && !(e.target instanceof HTMLButtonElement);
+      e.key === " " && !isField(e.target) && !(e.target instanceof HTMLButtonElement) && here();
     const down = (e: KeyboardEvent) => {
       if (!free(e)) return;
       e.preventDefault();
@@ -333,7 +411,44 @@ export function DiagramStage() {
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("blur", lost);
     };
-  }, []);
+  }, [pageless]);
+
+  // On a Whiteboard a card can land out of sight — the next idea under a long column, the
+  // nearest card to the left of the view — and what was just made or chosen should be seen.
+  // Only ever a pan, only as far as it takes, and never while something is being dragged.
+  const soleId = only(selection, "node");
+  const reveal = pageless ? (editing ?? soleId) : null;
+  useEffect(() => {
+    const el = svg.current;
+    if (!reveal || !el || drag.current) return;
+    const n = store.getState().doc.nodes.find((it) => it.id === reveal);
+    const box = el.getBoundingClientRect();
+    if (!n || !box.width) return;
+    const margin = 24;
+    // More room underneath: that is where whatever acts on the selection is shown.
+    const under = 80;
+    setView((v) => {
+      const left = n.x * v.scale + v.x;
+      const top = n.y * v.scale + v.y;
+      const right = left + n.w * v.scale;
+      const bottom = top + n.h * v.scale;
+      // The leading edge wins when a card is bigger than the stage: its text starts there.
+      const dx =
+        left < margin ? margin - left : right > box.width - margin ? box.width - margin - right : 0;
+      const dy =
+        top < margin ? margin - top : bottom > box.height - under ? box.height - under - bottom : 0;
+      return dx === 0 && dy === 0 ? v : { ...v, x: v.x + dx, y: v.y + dy };
+    });
+  }, [reveal, store]);
+
+  // When the last label is finished nothing holds the caret, and keys typed at nothing reach
+  // nobody. The note's editor is a dialog that takes focus back itself; here the stage does.
+  useEffect(() => {
+    if (!pageless || editing) return;
+    const panel = svg.current?.closest<HTMLElement>("[data-diagram-panel]");
+    const active = document.activeElement;
+    if (panel && (!active || active === document.body)) panel.focus();
+  }, [pageless, editing]);
 
   const at = (e: { clientX: number; clientY: number }): Point => {
     const box = svg.current?.getBoundingClientRect();
@@ -372,7 +487,7 @@ export function DiagramStage() {
   };
 
   // Handles belong to one thing: with several selected there is nothing for them to mean.
-  const soleNode = only(selection, "node");
+  const soleNode = soleId;
   const soleGroup = only(selection, "group");
   const selectedNode = soleNode ? doc.nodes.find((n) => n.id === soleNode) : undefined;
   const selectedGroup = soleGroup ? doc.groups.find((g) => g.id === soleGroup) : undefined;
@@ -577,9 +692,28 @@ export function DiagramStage() {
     if (!held) return;
     const s = store.getState();
     if (held.mode === "link") {
-      const over = nodeUnder(at(e));
+      const p = at(e);
+      const over = nodeUnder(p);
       s.setLinking(null);
       if (over && over.id !== held.from) s.link(held.from, over.id);
+      else if (!over && s.linkToNowhere) {
+        // Let go over nothing: on a Whiteboard that is how a linked idea is put somewhere. A
+        // handle pressed and let go where it was is not a drag to anywhere.
+        const origin = s.doc.nodes.find((n) => n.id === held.from);
+        const clear = 12;
+        const away =
+          origin !== undefined &&
+          !contains(
+            {
+              x: origin.x - clear,
+              y: origin.y - clear,
+              w: origin.w + clear * 2,
+              h: origin.h + clear * 2,
+            },
+            p,
+          );
+        if (away) s.linkToNowhere(held.from, { x: snap(p.x), y: snap(p.y) });
+      }
       return;
     }
     if (held.mode === "move" && !held.taken && held.collapse) s.select([held.collapse]);
@@ -593,7 +727,10 @@ export function DiagramStage() {
     const node = nodeUnder(p);
     if (node) {
       s.select([{ kind: "node", id: node.id }]);
-      s.setEditing(node.id);
+      // A Note's card says what the Note says: there is nothing of its own to retype here,
+      // and the way to change it is to go to the Note.
+      if (node.ref !== undefined) s.openNode?.(node.id);
+      else s.setEditing(node.id);
       return;
     }
     if (s.tool !== "select") return;
@@ -621,8 +758,8 @@ export function DiagramStage() {
       <svg
         ref={svg}
         className={`${styles.canvas} ${cursor}`}
-        data-testid="diagram-stage"
-        aria-label="Diagram"
+        data-testid={pageless ? "whiteboard-stage" : "diagram-stage"}
+        aria-label={pageless ? "Whiteboard" : "Diagram"}
         // Pressing the stage must not move the caret out of a label that was just opened
         // there; `onPointerDown` hands focus to the editor itself instead.
         onMouseDown={(e) => e.preventDefault()}
@@ -632,33 +769,52 @@ export function DiagramStage() {
         onPointerCancel={onPointerUp}
         onDoubleClick={onDoubleClick}
       >
-        <title>Diagram</title>
+        <title>{pageless ? "Whiteboard" : "Diagram"}</title>
         {/* The stylesheet the exported file carries, plus the app's own ink and paper so the
             drawing follows Appearance while you are working on it. */}
-        <style>{`${stylesheet()} svg{--ink:var(--aml-text);--paper:var(--aml-surface);--line:var(--aml-muted)}`}</style>
+        <style>{`${stylesheet()} svg{--ink:var(--aml-text);--paper:var(--aml-surface);--line:var(--aml-muted)}${pageless ? editorMarks() : ""}`}</style>
         <defs>
-          <pattern id="aml-diagram-grid" width={24} height={24} patternUnits="userSpaceOnUse">
-            <circle cx={1} cy={1} r={1} fill="var(--line)" fillOpacity={0.6} />
-          </pattern>
+          {pageless ? (
+            // The dots belong to the drawing's space, not the window's: they move and scale
+            // with it, which is what makes a pan feel like moving over something.
+            <pattern
+              id="aml-whiteboard-grid"
+              width={24}
+              height={24}
+              patternUnits="userSpaceOnUse"
+              patternTransform={`translate(${view.x} ${view.y}) scale(${view.scale})`}
+            >
+              <circle cx={1} cy={1} r={1} fill="var(--line)" fillOpacity={0.6} />
+            </pattern>
+          ) : (
+            <pattern id="aml-diagram-grid" width={24} height={24} patternUnits="userSpaceOnUse">
+              <circle cx={1} cy={1} r={1} fill="var(--line)" fillOpacity={0.6} />
+            </pattern>
+          )}
         </defs>
+        {pageless ? <rect width="100%" height="100%" fill="url(#aml-whiteboard-grid)" /> : null}
         <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
-          <rect
-            x={page.x}
-            y={page.y}
-            width={page.width}
-            height={page.height}
-            rx={8}
-            fill="var(--paper)"
-            stroke="var(--line)"
-          />
-          <rect
-            x={page.x}
-            y={page.y}
-            width={page.width}
-            height={page.height}
-            rx={8}
-            fill="url(#aml-diagram-grid)"
-          />
+          {pageless ? null : (
+            <>
+              <rect
+                x={page.x}
+                y={page.y}
+                width={page.width}
+                height={page.height}
+                rx={8}
+                fill="var(--paper)"
+                stroke="var(--line)"
+              />
+              <rect
+                x={page.x}
+                y={page.y}
+                width={page.width}
+                height={page.height}
+                rx={8}
+                fill="url(#aml-diagram-grid)"
+              />
+            </>
+          )}
 
           {/* While a label is being typed the drawn one stands aside, or there would be two. */}
           <DiagramBody
@@ -670,6 +826,7 @@ export function DiagramStage() {
                   }
                 : doc
             }
+            {...(board?.missing ? { missing: board.missing } : {})}
           />
 
           {selection.map((it) => {
@@ -778,7 +935,9 @@ export function DiagramStage() {
           ) : null}
         </g>
       </svg>
-      {editingNode ? <LabelEditor key={editingNode.id} node={editingNode} view={view} /> : null}
+      {editingNode ? (
+        <LabelEditor key={editingNode.id} node={editingNode} view={view} store={store} />
+      ) : null}
     </>
   );
 }

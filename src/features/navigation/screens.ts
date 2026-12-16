@@ -5,6 +5,7 @@ import { useLayoutStore } from "@/features/layout/store";
 import { type ProjectScreen, useProjectStore } from "@/features/project/store";
 import { useTabsStore } from "@/features/tabs/store";
 import { useViewsStore } from "@/features/views/store";
+import { useWhiteboardStore } from "@/features/whiteboard/store";
 import { commands } from "@/ipc";
 
 /**
@@ -23,7 +24,8 @@ import { commands } from "@/ipc";
 
 export type Place =
   | { kind: "project"; project: string; screen: Exclude<ProjectScreen, null> }
-  | { kind: "view"; id: string };
+  | { kind: "view"; id: string }
+  | { kind: "whiteboard"; path: string };
 
 interface Step {
   /** The note that was opened from the screen. */
@@ -42,6 +44,9 @@ export const useTrailStore = create<TrailState>(() => ({ origin: null, ahead: nu
 
 /** The screen that has the page, if one does. A View is in front of a Project screen. */
 export function placeShown(): Place | null {
+  // A Whiteboard (WP-7.7) is in front of everything else that takes the page.
+  const whiteboard = useWhiteboardStore.getState().path;
+  if (whiteboard) return { kind: "whiteboard", path: whiteboard };
   const view = useViewsStore.getState().view;
   if (view) return { kind: "view", id: view.id };
   const project = useProjectStore.getState();
@@ -54,6 +59,7 @@ export function placeShown(): Place | null {
 function samePlace(a: Place | null, b: Place | null): boolean {
   if (!a || !b || a.kind !== b.kind) return false;
   if (a.kind === "view" && b.kind === "view") return a.id === b.id;
+  if (a.kind === "whiteboard" && b.kind === "whiteboard") return a.path === b.path;
   if (a.kind === "project" && b.kind === "project") {
     return a.project === b.project && a.screen === b.screen;
   }
@@ -73,6 +79,11 @@ export function newNoteDir(): string {
 
 /** Closes whichever screen has the page. */
 export function closeScreens(): void {
+  // The Whiteboard is in front: closing it shows whatever it was opened over.
+  if (useWhiteboardStore.getState().path) {
+    void useWhiteboardStore.getState().close();
+    return;
+  }
   if (useViewsStore.getState().view) useViewsStore.getState().close();
   if (useProjectStore.getState().screen) useProjectStore.getState().show(null);
 }
@@ -98,6 +109,10 @@ export function arriveAt(path: string): void {
 }
 
 async function show(place: Place): Promise<void> {
+  if (place.kind === "whiteboard") {
+    await useWhiteboardStore.getState().open(place.path);
+    return;
+  }
   if (place.kind === "view") {
     await useViewsStore.getState().open(place.id);
     return;

@@ -12,6 +12,7 @@
  */
 
 import {
+  type BoardKind,
   type Diagram,
   type DiagramEdge,
   type DiagramGroup,
@@ -20,8 +21,11 @@ import {
   type EdgeKind,
   emptyDiagram,
   type GroupShape,
+  IDEA_TONES,
   KINDS,
-  type NodeKind,
+  kindInfo,
+  MARK_HEX,
+  type MarkTone,
   TONE_HEX,
   TONES,
   type Tone,
@@ -92,7 +96,12 @@ function num(f: Map<string, string>, key: string, fallback: number): number {
 }
 
 function tone(raw: string | undefined, fallback: Tone = "neutral"): Tone {
-  return TONES.includes(raw as Tone) ? (raw as Tone) : fallback;
+  return (TONES as Tone[]).includes(raw as Tone) ? (raw as Tone) : fallback;
+}
+
+/** An idea is on a mark rather than in a shape's colour, so it has tones of its own. */
+function ideaTone(raw: string | undefined, fallback: Tone): Tone {
+  return (IDEA_TONES as Tone[]).includes(raw as Tone) ? (raw as Tone) : fallback;
 }
 
 const EDGE_KINDS = Object.keys(EDGE_LABELS) as EdgeKind[];
@@ -107,9 +116,27 @@ function sizeLine(d: Diagram): string {
   return `size ${corner}w=${d.width} h=${d.height}`;
 }
 
+/**
+ * What a Note's card carries beyond a shape's fields (WP-7.7). Each is written only when it is
+ * there, after the fields every AML knows, so a diagram's lines are the text they always were
+ * and an older AML reads the front of the line and ignores the rest.
+ */
+function noteFields(n: DiagramNode): string {
+  if (n.ref === undefined) return "";
+  let out = ` ref=${quote(n.ref)}`;
+  if (n.sub) out += ` sub=${quote(n.sub)}`;
+  if (n.meta) out += ` meta=${quote(n.meta)}`;
+  if (n.face) out += ` face=${n.face}`;
+  if (n.icon) out += ` icon=${quote(n.icon)}`;
+  return out;
+}
+
 /** The model, as it is written into the SVG. Deterministic: the same diagram is the same text. */
 export function serialise(d: Diagram): string {
-  const lines: string[] = [`${MARKER} ${VERSION}`, sizeLine(d)];
+  const lines: string[] = [`${MARKER} ${VERSION}`];
+  // What makes the file a Whiteboard rather than a note's diagram, and nothing else does.
+  if (d.board) lines.push("board 1");
+  lines.push(sizeLine(d));
   for (const g of d.groups) {
     lines.push(
       `group id=${g.id} shape=${g.shape} x=${g.x} y=${g.y} w=${g.w} h=${g.h} tone=${g.tone} text=${quote(g.text)}`,
@@ -117,7 +144,7 @@ export function serialise(d: Diagram): string {
   }
   for (const n of d.nodes) {
     lines.push(
-      `node id=${n.id} kind=${n.kind} x=${n.x} y=${n.y} w=${n.w} h=${n.h} tone=${n.tone} text=${quote(n.text)}`,
+      `node id=${n.id} kind=${n.kind} x=${n.x} y=${n.y} w=${n.w} h=${n.h} tone=${n.tone} text=${quote(n.text)}${noteFields(n)}`,
     );
   }
   for (const e of d.edges) {
@@ -147,7 +174,9 @@ export function parse(text: string): Diagram {
     if (space === -1) continue;
     const record = line.slice(0, space);
     const f = fields(line.slice(space + 1));
-    if (record === "size") {
+    if (record === "board") {
+      d.board = true;
+    } else if (record === "size") {
       d.x = num(f, "x", 0);
       d.y = num(f, "y", 0);
       d.width = Math.max(120, num(f, "w", d.width));
@@ -170,18 +199,31 @@ export function parse(text: string): Diagram {
       const id = f.get("id");
       if (!id) continue;
       const rawKind = f.get("kind");
-      const kind: NodeKind = rawKind && rawKind in KINDS ? (rawKind as NodeKind) : "note";
-      const info = KINDS[kind];
-      nodes.push({
+      const kind: BoardKind =
+        rawKind === "idea" ? "idea" : rawKind && rawKind in KINDS ? (rawKind as BoardKind) : "note";
+      const info = kindInfo(kind);
+      const node: DiagramNode = {
         id,
         kind,
         x: num(f, "x", 0),
         y: num(f, "y", 0),
         w: Math.max(24, num(f, "w", info.w)),
         h: Math.max(24, num(f, "h", info.h)),
-        tone: tone(f.get("tone"), info.tone),
+        tone: kind === "idea" ? ideaTone(f.get("tone"), info.tone) : tone(f.get("tone"), info.tone),
         text: f.get("text") ?? "",
-      });
+      };
+      const ref = f.get("ref");
+      if (ref !== undefined) {
+        node.ref = ref;
+        const sub = f.get("sub");
+        const meta = f.get("meta");
+        const icon = f.get("icon");
+        if (sub) node.sub = sub;
+        if (meta) node.meta = meta;
+        if (f.get("face") === "bible") node.face = "bible";
+        if (icon) node.icon = icon;
+      }
+      nodes.push(node);
     } else if (record === "edge") {
       const id = f.get("id");
       const from = f.get("from");
@@ -243,6 +285,38 @@ export function stylesheet(): string {
   ].join("");
 }
 
+const MARKS = Object.keys(MARK_HEX) as MarkTone[];
+
+/**
+ * What a Whiteboard's file adds to that: the marks its ideas are written on (WP-7.7).
+ *
+ * Unlike a shape's tone a mark does follow the reader's setting, because it is a background
+ * and the words on it are the reader's ink: a pale yellow under near-white text would be a
+ * card nobody can read. These are `--aml-mark-*` for Paper and for Ink, the pairs
+ * `pnpm contrast` already holds to 4.5:1.
+ */
+export function boardStylesheet(): string {
+  const paper = MARKS.map((name) => `.m-${name}{--m:${MARK_HEX[name].paper}}`).join("");
+  const ink = MARKS.map((name) => `.m-${name}{--m:${MARK_HEX[name].ink}}`).join("");
+  return [
+    stylesheet(),
+    ".m-neutral{--m:var(--paper)}",
+    paper,
+    `@media(prefers-color-scheme:dark){${ink}}`,
+  ].join("");
+}
+
+/**
+ * The same marks while the Whiteboard is open in AML, where Appearance decides Paper or Ink
+ * rather than the operating system: the tokens themselves, so a theme carries them too.
+ */
+export function editorMarks(): string {
+  return [
+    ".m-neutral{--m:var(--paper)}",
+    ...MARKS.map((name) => `.m-${name}{--m:var(--aml-mark-${name})}`),
+  ].join("");
+}
+
 /** Wraps drawn markup into a complete, standalone SVG document carrying its own model. */
 export function toSvg(d: Diagram, body: string): string {
   // The viewBox starts at the page's corner, so shapes keep the coordinates they were drawn
@@ -252,7 +326,7 @@ export function toSvg(d: Diagram, body: string): string {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${d.width}" height="${d.height}"`,
     ` viewBox="${d.x} ${d.y} ${d.width} ${d.height}" role="img">`,
     `<metadata id="${MARKER}">\n${escapeXml(serialise(d))}\n</metadata>`,
-    `<style>${stylesheet()}</style>`,
+    `<style>${d.board ? boardStylesheet() : stylesheet()}</style>`,
     `<rect ${corner}width="${d.width}" height="${d.height}" fill="var(--paper)"/>`,
     body,
     "</svg>",

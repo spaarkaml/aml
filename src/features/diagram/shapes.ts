@@ -5,7 +5,14 @@
  * the exported file cannot drift — both draw from these numbers.
  */
 
-import { anchor, centre, type DiagramEdge, type DiagramNode, type NodeKind } from "./model";
+import {
+  anchor,
+  type BoardKind,
+  centre,
+  type Diagram,
+  type DiagramEdge,
+  type DiagramNode,
+} from "./model";
 
 export const TEXT_SIZE = 13;
 export const LINE_HEIGHT = 16;
@@ -21,7 +28,7 @@ const CHAR_WIDTH = 0.545;
  * without a layout engine, so if wrapping asked the DOM the file would not match what you
  * drew. A word longer than the line is left to overhang rather than hyphenated blindly.
  */
-export function wrapText(text: string, width: number, size = TEXT_SIZE): string[] {
+export function wrapText(text: string, width: number, size = TEXT_SIZE, limit = 4): string[] {
   const max = Math.max(1, Math.floor(width / (size * CHAR_WIDTH)));
   const out: string[] = [];
   for (const paragraph of text.split("\n")) {
@@ -37,15 +44,153 @@ export function wrapText(text: string, width: number, size = TEXT_SIZE): string[
     }
     out.push(line);
   }
-  // Four lines is where a node stops being a label and starts being a paragraph.
-  return out.slice(0, 4);
+  // Four lines is where a node stops being a label and starts being a paragraph. An idea is
+  // allowed to be one, which is why the limit can be asked for.
+  return out.slice(0, limit);
+}
+
+// ------------------------------------------------------------- what a Whiteboard adds (WP-7.7)
+
+/** An idea's type: the drawing's own size, left-aligned, with a card's padding round it. */
+export const IDEA_TEXT = { size: TEXT_SIZE, line: 18, padX: 12, padY: 11, limit: 24 };
+/** A Note card's three lines: its title, its synopsis and the small line under them. */
+export const CARD_TEXT = {
+  padX: 12,
+  padY: 10,
+  /** Room for the status dot before the title. */
+  dot: 14,
+  title: { size: TEXT_SIZE, line: 18, limit: 2 },
+  sub: { size: 12, line: 16, limit: 3 },
+  meta: { size: 11, line: 14 },
+  gap: 4,
+};
+/** A story-bible Note's pill: a round badge, then its name over its Type. */
+export const PILL = { h: 44, badge: 28, pad: 8, gap: 8, min: 120, max: 260 };
+
+/** How wide `text` is drawn at `size`, by the same arithmetic the wrapping uses. */
+function widthOf(text: string, size: number): number {
+  return text.length * size * CHAR_WIDTH;
+}
+
+export function ideaLines(node: DiagramNode): string[] {
+  return wrapText(node.text, node.w - IDEA_TEXT.padX * 2, IDEA_TEXT.size, IDEA_TEXT.limit);
+}
+
+/** A story-bible Note is drawn as a pill; any other Note as a card. */
+export function isPill(node: DiagramNode): boolean {
+  return node.ref !== undefined && node.face === "bible";
+}
+
+export interface CardLayout {
+  title: string[];
+  sub: string[];
+  meta: string;
+  /** Baselines are worked out from these: the top of each block, from the card's own top. */
+  subTop: number;
+  metaTop: number;
+  h: number;
+}
+
+/** Where a Note card's lines go, and so how tall it has to be to hold them. */
+export function cardLayout(node: DiagramNode): CardLayout {
+  const inner = node.w - CARD_TEXT.padX * 2;
+  const title = wrapText(
+    node.text,
+    inner - CARD_TEXT.dot,
+    CARD_TEXT.title.size,
+    CARD_TEXT.title.limit,
+  );
+  const subText = (node.sub ?? "").trim();
+  const sub = subText ? wrapText(subText, inner, CARD_TEXT.sub.size, CARD_TEXT.sub.limit) : [];
+  const meta = (node.meta ?? "").trim();
+  let y = CARD_TEXT.padY + Math.max(1, title.length) * CARD_TEXT.title.line;
+  const subTop = y + CARD_TEXT.gap;
+  if (sub.length > 0) y = subTop + sub.length * CARD_TEXT.sub.line;
+  const metaTop = y + CARD_TEXT.gap;
+  if (meta) y = metaTop + CARD_TEXT.meta.line;
+  return { title, sub, meta, subTop, metaTop, h: y + CARD_TEXT.padY };
+}
+
+/**
+ * The size a Whiteboard's card has to be to hold what is written on it, or `null` for a shape,
+ * which is whatever size it was drawn.
+ *
+ * An idea and a Note card keep the width they were given and take their height from their
+ * text; a pill takes both from its name. Arithmetic again, so the file agrees with the screen.
+ */
+export function fittedSize(node: DiagramNode): { w: number; h: number } | null {
+  if (node.kind === "idea") {
+    const lines = Math.max(1, ideaLines(node).length);
+    return { w: node.w, h: lines * IDEA_TEXT.line + IDEA_TEXT.padY * 2 };
+  }
+  if (node.ref === undefined) return null;
+  if (isPill(node)) {
+    const text = Math.max(
+      widthOf(node.text, CARD_TEXT.title.size * 1.06),
+      widthOf(node.meta ?? "", CARD_TEXT.meta.size),
+    );
+    const w = Math.ceil(PILL.pad + PILL.badge + PILL.gap + text + PILL.pad * 2);
+    return { w: Math.max(PILL.min, Math.min(PILL.max, w)), h: PILL.h };
+  }
+  return { w: node.w, h: cardLayout(node).h };
+}
+
+/**
+ * The drawing with every idea and Note card the size its text needs.
+ *
+ * The same object comes back when nothing had to change, so "unsaved" — which is asked by
+ * identity — is not set by looking.
+ */
+export function fitAll(d: Diagram): Diagram {
+  let changed = false;
+  const nodes = d.nodes.map((n) => {
+    const size = fittedSize(n);
+    if (!size || (size.w === n.w && size.h === n.h)) return n;
+    changed = true;
+    return { ...n, ...size };
+  });
+  return changed ? { ...d, nodes } : d;
+}
+
+/** Where a label is typed over its shape: the same insets and lines the drawing uses. */
+export function labelBox(node: DiagramNode): {
+  inset: number;
+  /** Space above the first line, or `null` for a label centred in its shape. */
+  top: number | null;
+  line: number;
+  size: number;
+  align: "left" | "center";
+  weight: number;
+} {
+  if (node.kind === "idea") {
+    return {
+      inset: IDEA_TEXT.padX,
+      top: IDEA_TEXT.padY,
+      line: IDEA_TEXT.line,
+      size: IDEA_TEXT.size,
+      align: "left",
+      weight: 400,
+    };
+  }
+  return {
+    inset: node.kind === "event" ? 20 : 9,
+    top: null,
+    line: LINE_HEIGHT,
+    size: TEXT_SIZE,
+    align: "center",
+    weight: 510,
+  };
 }
 
 /** The outline of a node, as an SVG path. Every kind is one path so selection is one hit. */
 export function outlineOf(node: DiagramNode): string {
   const { x, y, w, h, kind } = node;
   const r = (radius: number) => Math.min(radius, w / 2, h / 2);
+  // A Note's card is drawn the same whatever shape it was made from: it is the Note's.
+  if (node.ref !== undefined) return roundedRect(x, y, w, h, isPill(node) ? h / 2 : r(8));
   switch (kind) {
+    case "idea":
+      return roundedRect(x, y, w, h, r(8));
     case "person":
     case "self":
     case "feeling":
@@ -131,7 +276,7 @@ export function innerOutlineOf(node: DiagramNode): string | null {
 }
 
 /** Kinds drawn with no outline at all — a note is an annotation, not a box. */
-export function isBare(kind: NodeKind): boolean {
+export function isBare(kind: BoardKind): boolean {
   return kind === "note";
 }
 

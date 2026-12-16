@@ -376,9 +376,11 @@ fn order(nodes: &mut [DiskNode], index: &HashMap<&str, usize>) {
     }
 }
 
-/// The Project's documents: everything `walk` finds, less the story bible. Its notes are
-/// about the book rather than in it — not on the Corkboard, not in the word count, not in a
-/// compile — and the Binder is how all three decide what is in the book.
+/// The Project's documents: everything `walk` finds, less the story bible and the
+/// Whiteboards. A bible's notes are about the book rather than in it — not on the Corkboard,
+/// not in the word count, not in a compile — and the Binder is how all three decide what is
+/// in the book. `whiteboards/` at the top of a Project is reserved in the same way (WP-7.7):
+/// it holds pictures, and must never turn up as a part with nothing in it.
 fn documents(dir: &Path, bible: Option<&str>) -> Vec<DiskNode> {
     fn prune(nodes: &mut Vec<DiskNode>, bible: &str) {
         nodes.retain(|n| !(n.kind == EntryKind::Folder && n.rel == bible));
@@ -387,6 +389,11 @@ fn documents(dir: &Path, bible: Option<&str>) -> Vec<DiskNode> {
         }
     }
     let mut nodes = walk(dir, "", 0);
+    nodes.retain(|n| {
+        !(n.kind == EntryKind::Folder
+            && n.rel
+                .eq_ignore_ascii_case(crate::whiteboards::WHITEBOARDS_DIR))
+    });
     if let Some(bible) = bible {
         prune(&mut nodes, bible);
     }

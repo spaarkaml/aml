@@ -13,20 +13,30 @@
 import type { Diagram, DiagramEdge, DiagramGroup, DiagramNode } from "./model";
 import { centre } from "./model";
 import {
+  CARD_TEXT,
+  cardLayout,
   EDGE_TEXT,
   edgeGeometry,
   GROUP_TEXT,
+  IDEA_TEXT,
+  ideaLines,
   innerOutlineOf,
   isBare,
+  isPill,
   LINE_HEIGHT,
   outlineOf,
+  PILL,
   TEXT_SIZE,
   wrapText,
 } from "./shapes";
 
-/** Wrapped lines with keys of their own, so the list is not keyed by its index. */
+/** Lines with keys of their own, so the list is not keyed by its index. */
+function keyed(lines: string[]): { id: string; text: string }[] {
+  return lines.map((line, i) => ({ id: `${i}-${line}`, text: line }));
+}
+
 function linesOf(text: string, width: number, size = TEXT_SIZE): { id: string; text: string }[] {
-  return wrapText(text, width, size).map((line, i) => ({ id: `${i}-${line}`, text: line }));
+  return keyed(wrapText(text, width, size));
 }
 
 interface TextProps {
@@ -63,7 +73,80 @@ function Label({ text, cx, cy, width, size = TEXT_SIZE, weight = 510, fill }: Te
   );
 }
 
-export function GroupPiece({ group }: { group: DiagramGroup }) {
+/** Lines set from the left, each centred on its own line: an idea's text and a card's. */
+function Lines({
+  lines,
+  x,
+  top,
+  line,
+  size,
+  weight = 400,
+  opacity,
+}: {
+  lines: string[];
+  x: number;
+  /** The top of the first line. */
+  top: number;
+  line: number;
+  size: number;
+  weight?: number;
+  opacity?: number;
+}) {
+  if (!lines.some((l) => l.trim())) return null;
+  return (
+    <text
+      x={x}
+      y={top + line / 2}
+      dominantBaseline="central"
+      fontSize={size}
+      fontWeight={weight}
+      fill="var(--ink)"
+      fillOpacity={opacity}
+    >
+      {keyed(lines).map((it, i) => (
+        <tspan key={it.id} x={x} dy={i === 0 ? 0 : line}>
+          {it.text}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+/**
+ * A frame (WP-7.7): what a Whiteboard calls a rectangular grouping, and how it draws one — a
+ * quiet tinted region with its name in the corner rather than a dashed outline round a cell.
+ */
+function FramePiece({ group }: { group: DiagramGroup }) {
+  return (
+    <g className={`t-${group.tone}`}>
+      <rect
+        x={group.x}
+        y={group.y}
+        width={group.w}
+        height={group.h}
+        rx={16}
+        fill="var(--c)"
+        fillOpacity={0.05}
+      />
+      {group.text.trim() ? (
+        <text
+          x={group.x + 14}
+          y={group.y + 17}
+          dominantBaseline="central"
+          fontSize={GROUP_TEXT}
+          fontWeight={680}
+          fill="var(--c)"
+          fillOpacity={0.62}
+        >
+          {group.text}
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
+export function GroupPiece({ group, board }: { group: DiagramGroup; board?: boolean }) {
+  if (board && group.shape === "rect") return <FramePiece group={group} />;
   const c = centre(group);
   const common = {
     className: `t-${group.tone}`,
@@ -159,7 +242,162 @@ export function EdgePiece({
   );
 }
 
-export function NodePiece({ node }: { node: DiagramNode }) {
+/** An idea (WP-7.7): words on one of the marks, set from the top-left like a card of text. */
+function IdeaPiece({ node }: { node: DiagramNode }) {
+  return (
+    <g className={`m-${node.tone}`}>
+      <path
+        d={outlineOf(node)}
+        fill="var(--m)"
+        stroke={node.tone === "neutral" ? "var(--line)" : undefined}
+      />
+      <Lines
+        lines={ideaLines(node)}
+        x={node.x + IDEA_TEXT.padX}
+        top={node.y + IDEA_TEXT.padY}
+        line={IDEA_TEXT.line}
+        size={IDEA_TEXT.size}
+      />
+    </g>
+  );
+}
+
+/** The badge a Note's card wears while the Note it stands for cannot be found. */
+function MissingMark({ node }: { node: DiagramNode }) {
+  const w = 52;
+  return (
+    <g data-missing={node.id}>
+      <rect
+        x={node.x + node.w - w - 8}
+        y={node.y - 8}
+        width={w}
+        height={16}
+        rx={8}
+        fill="var(--paper)"
+        stroke="var(--line)"
+      />
+      <text
+        x={node.x + node.w - w / 2 - 8}
+        y={node.y}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={10}
+        fontWeight={590}
+        fill="var(--ink)"
+        fillOpacity={0.7}
+      >
+        Missing
+      </text>
+    </g>
+  );
+}
+
+/**
+ * A Note's card (WP-7.7). A document shows its status as a dot, then its title, synopsis and
+ * status in words; a story-bible Note is a pill with its Type's icon. What is drawn is what
+ * the node carries — the store keeps that in step with the Note while AML is open — so the
+ * saved file shows the same thing with no AML to ask.
+ */
+function NoteCardPiece({ node, missing }: { node: DiagramNode; missing: boolean }) {
+  const outline = (
+    <path
+      d={outlineOf(node)}
+      fill="var(--paper)"
+      stroke="var(--line)"
+      strokeDasharray={missing ? "4 3" : undefined}
+    />
+  );
+  if (isPill(node)) {
+    const cy = node.y + node.h / 2;
+    const bx = node.x + PILL.pad + PILL.badge / 2;
+    const tx = node.x + PILL.pad + PILL.badge + PILL.gap;
+    const meta = (node.meta ?? "").trim();
+    return (
+      <g className={`t-${node.tone}`}>
+        {outline}
+        <circle cx={bx} cy={cy} r={PILL.badge / 2} fill="var(--c)" fillOpacity={0.16} />
+        <text
+          x={bx}
+          y={cy}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={node.icon ? 14 : CARD_TEXT.title.size}
+          fontWeight={590}
+          fill="var(--c)"
+        >
+          {node.icon || node.text.trim().slice(0, 1).toUpperCase()}
+        </text>
+        <text
+          x={tx}
+          y={meta ? cy - 7 : cy}
+          dominantBaseline="central"
+          fontSize={CARD_TEXT.title.size}
+          fontWeight={590}
+          fill="var(--ink)"
+        >
+          {node.text}
+        </text>
+        {meta ? (
+          <text
+            x={tx}
+            y={cy + 9}
+            dominantBaseline="central"
+            fontSize={CARD_TEXT.meta.size}
+            fill="var(--ink)"
+            fillOpacity={0.6}
+          >
+            {meta}
+          </text>
+        ) : null}
+        {missing ? <MissingMark node={node} /> : null}
+      </g>
+    );
+  }
+  const layout = cardLayout(node);
+  const left = node.x + CARD_TEXT.padX;
+  const plain = node.tone === "neutral";
+  return (
+    <g className={`t-${node.tone}`}>
+      {outline}
+      <circle
+        cx={left + 4}
+        cy={node.y + CARD_TEXT.padY + CARD_TEXT.title.line / 2}
+        r={4}
+        fill={plain ? "none" : "var(--c)"}
+        stroke={plain ? "var(--line)" : undefined}
+      />
+      <Lines
+        lines={layout.title}
+        x={left + CARD_TEXT.dot}
+        top={node.y + CARD_TEXT.padY}
+        line={CARD_TEXT.title.line}
+        size={CARD_TEXT.title.size}
+        weight={590}
+      />
+      <Lines
+        lines={layout.sub}
+        x={left}
+        top={node.y + layout.subTop}
+        line={CARD_TEXT.sub.line}
+        size={CARD_TEXT.sub.size}
+        opacity={0.72}
+      />
+      <Lines
+        lines={layout.meta ? [layout.meta] : []}
+        x={left}
+        top={node.y + layout.metaTop}
+        line={CARD_TEXT.meta.line}
+        size={CARD_TEXT.meta.size}
+        opacity={0.6}
+      />
+      {missing ? <MissingMark node={node} /> : null}
+    </g>
+  );
+}
+
+export function NodePiece({ node, missing = false }: { node: DiagramNode; missing?: boolean }) {
+  if (node.ref !== undefined) return <NoteCardPiece node={node} missing={missing} />;
+  if (node.kind === "idea") return <IdeaPiece node={node} />;
   const c = centre(node);
   const inner = innerOutlineOf(node);
   const bare = isBare(node.kind);
@@ -192,13 +430,22 @@ export function NodePiece({ node }: { node: DiagramNode }) {
 /**
  * Groups behind, then edges, then nodes: a line always passes under the boxes it joins, and
  * a group never covers what is standing inside it.
+ *
+ * `missing` is the editor's alone — the Note cards whose Note cannot be found just now. The
+ * exported file is never given it: a card that is missing today is not missing in the picture.
  */
-export function DiagramBody({ diagram }: { diagram: Diagram }) {
+export function DiagramBody({
+  diagram,
+  missing,
+}: {
+  diagram: Diagram;
+  missing?: ReadonlySet<string>;
+}) {
   const byId = new Map(diagram.nodes.map((n) => [n.id, n]));
   return (
     <>
       {diagram.groups.map((g) => (
-        <GroupPiece key={g.id} group={g} />
+        <GroupPiece key={g.id} group={g} board={diagram.board === true} />
       ))}
       {diagram.edges.map((e) => {
         const from = byId.get(e.from);
@@ -207,7 +454,7 @@ export function DiagramBody({ diagram }: { diagram: Diagram }) {
         return <EdgePiece key={e.id} edge={e} from={from} to={to} />;
       })}
       {diagram.nodes.map((n) => (
-        <NodePiece key={n.id} node={n} />
+        <NodePiece key={n.id} node={n} missing={missing?.has(n.id) ?? false} />
       ))}
     </>
   );

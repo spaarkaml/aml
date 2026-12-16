@@ -18,6 +18,9 @@ import { useTabsSync } from "@/features/tabs/useTabsSync";
 import { UpdateScreen } from "@/features/update/UpdateScreen";
 import { useViewsStore } from "@/features/views/store";
 import { ViewScreen } from "@/features/views/ViewScreen";
+import { useWhiteboardStore } from "@/features/whiteboard/store";
+import { WhiteboardScreen } from "@/features/whiteboard/WhiteboardScreen";
+import { watchWhiteboards } from "@/features/whiteboard/watch";
 import { type AppInfo, commands } from "@/ipc";
 import { registerShellCommands } from "./commands";
 import { ContextPanel } from "./shell/ContextPanel";
@@ -34,10 +37,13 @@ export function App() {
   const notePath = useEditorStore((s) => s.path);
   const projectScreen = useProjectStore((s) => (s.project ? s.screen : null));
   const viewOpen = useViewsStore((s) => s.view !== null);
+  const whiteboardOpen = useWhiteboardStore((s) => s.path !== null || s.naming !== null);
   useFolioEvents();
   useTabsSync();
   // Screens are places: Back returns to the one a note was opened from, Escape closes one.
   useEffect(() => watchScreens(), []);
+  // A Whiteboard's palette commands, the Notes its cards stand for, and renames (WP-7.7).
+  useEffect(() => watchWhiteboards(), []);
 
   useEffect(() => {
     commands.appInfo().then(setInfo);
@@ -52,7 +58,9 @@ export function App() {
   return (
     <Shell info={info} left={<LeftPanel />} right={<ContextPanel />}>
       {!booted ? null : folio ? (
-        viewOpen ? (
+        whiteboardOpen ? (
+          <WhiteboardScreen />
+        ) : viewOpen ? (
           <ViewScreen />
         ) : projectScreen ? (
           <ProjectScreen />
