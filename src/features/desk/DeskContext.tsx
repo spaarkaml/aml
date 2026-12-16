@@ -16,9 +16,9 @@ import { subjectOf } from "./bodies";
 import styles from "./bodies.module.css";
 import { PartBody } from "./PartBody";
 import { ProjectBody } from "./ProjectBody";
+import { peekAtText } from "./peek";
 import { SeveralBody } from "./SeveralBody";
 import { useDeskStore } from "./store";
-import { peekAtText } from "./peek";
 import { ThreadBody } from "./ThreadBody";
 
 const NONE: AppearanceRow[] = [];

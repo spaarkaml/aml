@@ -120,11 +120,7 @@ export function NoteEditor({ place }: { place: EditorPlace | null }) {
 
   return (
     <div
-      className={[
-        styles.page,
-        typewriter ? styles.typewriter : "",
-        compact ? styles.compact : "",
-      ]
+      className={[styles.page, typewriter ? styles.typewriter : "", compact ? styles.compact : ""]
         .filter(Boolean)
         .join(" ")}
       // The Typewriter scroller finds its container by this marker. Only the Page scrolls the

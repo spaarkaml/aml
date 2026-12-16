@@ -1,4 +1,5 @@
 import { useLayoutStore } from "@/features/layout/store";
+import { OWN } from "./pick";
 import { onlyNote } from "./selection";
 import { deskShown } from "./shown";
 import { useDeskStore } from "./store";
@@ -25,7 +26,9 @@ export function peekAtText(on: boolean): void {
 /**
  * Things that use the Space bar for themselves, and so keep it: a button (it presses), a
  * link, a disclosure, and the stage a Whiteboard or a diagram is drawn on (it pans). A card is
- * a button too, but it is the very thing that is selected and peeked at, so it does not count.
+ * a button too, or has one for its title — clicking a card leaves the keyboard on it — but it
+ * is the very thing that is selected and peeked at, so a button inside a card counts as the
+ * card unless it is one of the card's own controls (its menu, a field, a link).
  * Fields and the text never get this far: the registry leaves non-global keys alone in them.
  */
 const OWN_SPACE =
@@ -36,7 +39,7 @@ export function spaceIsForPeek(): boolean {
   if (!peekable()) return false;
   const active = document.activeElement;
   const own = active?.closest(OWN_SPACE);
-  if (own && !own.matches("[data-ref]")) return false;
+  if (own && (!own.closest("[data-ref]") || own.matches(OWN))) return false;
   // Over the stage Space is the pan, whatever has the keyboard.
   if (document.querySelector('[data-testid="whiteboard-stage"]:hover')) return false;
   return true;

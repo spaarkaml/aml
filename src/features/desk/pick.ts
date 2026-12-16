@@ -19,7 +19,8 @@ import { useDeskStore } from "./store";
 let last: HTMLElement | null = null;
 
 /** What a click on these is about is the control itself, not the card it sits on. */
-const OWN = 'input, textarea, select, a, [aria-haspopup="menu"], [role="menu"], [data-own-click]';
+export const OWN =
+  'input, textarea, select, a, [aria-haspopup="menu"], [role="menu"], [data-own-click]';
 
 const isField = (el: Element) => el.matches("input, textarea, select");
 

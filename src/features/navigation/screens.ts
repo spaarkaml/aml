@@ -284,6 +284,13 @@ function escapeIsTaken(target: EventTarget | null): boolean {
 function leaveText(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement) || !onDesk()) return false;
   if (!target.isContentEditable || !target.closest('[data-place="compact"]')) return false;
+  // A menu the text opened — the slash menu, a link, a right-click — has the first Escape.
+  if (
+    document.querySelector(
+      '[role="menu"], [role="dialog"], [data-testid="slash-menu"], [data-testid="link-menu"]',
+    )
+  )
+    return false;
   target.blur();
   return true;
 }
@@ -321,12 +328,6 @@ export function watchScreens(): () => void {
   // the Desk is half of the app, not something in front of the Page to be dismissed.
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
-    // The text in the Context panel is a field, and so Escape is its own — except that a
-    // field is no place to be stuck: the first one leaves the text, and the next is the Desk's.
-    if (leaveText(e.target)) {
-      e.preventDefault();
-      return;
-    }
     if (escapeIsTaken(e.target)) return;
     if (useWhiteboardStore.getState().path) void useWhiteboardStore.getState().close();
     else if (useViewsStore.getState().view) useViewsStore.getState().close();
@@ -337,6 +338,16 @@ export function watchScreens(): () => void {
     }
   };
   window.addEventListener("keydown", onKey);
+  // The text in the Context panel is a field, and so Escape is its own — except that a field
+  // is no place to be stuck: the first one leaves the text, and the next is the Desk's. The
+  // editor takes every Escape for itself before it reaches here (it is prevented by the time
+  // the bubble phase has it), so this listens first — and leaves an open menu to close.
+  const onKeyFirst = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !leaveText(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener("keydown", onKeyFirst, true);
 
   // Zen is the Page with everything else put away, the Desk included: however the Desk was
   // come to, Zen is over.
@@ -364,5 +375,6 @@ export function watchScreens(): () => void {
     unregisterProjects?.();
     unregisterProjects = null;
     window.removeEventListener("keydown", onKey);
+    window.removeEventListener("keydown", onKeyFirst, true);
   };
 }

@@ -100,7 +100,8 @@ export const WritingModes = Extension.create({
           const offPlace = useEditorPlace.subscribe((s, prev) => {
             if (s.place === prev.place) return;
             view.dispatch(view.state.tr.setMeta("addToHistory", false));
-            if (s.place === "page" && typewriter) requestAnimationFrame(() => typewriterScroll(view));
+            if (s.place === "page" && typewriter)
+              requestAnimationFrame(() => typewriterScroll(view));
           });
           // The view can be made after the editor was put on the Page, which `init` did not see.
           requestAnimationFrame(() => {
