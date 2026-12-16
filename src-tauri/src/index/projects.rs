@@ -48,7 +48,7 @@ impl Index {
             .conn
             .prepare(
                 "SELECT n.path, p.key, p.value FROM props p JOIN notes n ON n.id = p.note
-                 WHERE n.path LIKE ?1 ESCAPE '\\' AND p.key IN (?2, ?3, ?4, ?5)
+                 WHERE n.path LIKE ?1 ESCAPE '\\' AND p.key IN (?2, ?3, ?4, ?5, 'type')
                  ORDER BY p.rowid",
             )
             .map_err(sql_err)?;
@@ -70,6 +70,8 @@ impl Index {
             match key.as_str() {
                 SYNOPSIS_KEY => card.synopsis = value,
                 LABEL_KEY => card.label = value,
+                // Held lower-cased, as the index keeps a Type everywhere else.
+                "type" => card.note_type = value.to_lowercase(),
                 STATUS_KEY => card.status = value,
                 // A list is one row per item, in the order the note wrote them — which is
                 // why the query is ordered: the first thread named is the first shown.
@@ -108,7 +110,7 @@ mod tests {
             "---\nthreads:\n  - 'The debt, and who pays'\n  - Main plot\n---\n",
         )
         .unwrap();
-        std::fs::write(book.join("03.md"), "# On no thread\n").unwrap();
+        std::fs::write(book.join("03.md"), "---\ntype: Scene\n---\n# On no thread\n").unwrap();
         std::fs::write(
             dir.path().join("Bookish.md"),
             "---\nthreads: [Elsewhere]\n---\n",
@@ -128,5 +130,8 @@ mod tests {
             ["The debt, and who pays", "Main plot"]
         );
         assert!(cards["Book/03.md"].threads.is_empty());
+        // A card carries the Type its note declares, and none when it declares none.
+        assert_eq!(cards["Book/03.md"].note_type, "scene");
+        assert_eq!(first.note_type, "");
     }
 }
