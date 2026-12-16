@@ -152,7 +152,10 @@ const stringifier = unified()
   .use(remarkFrontmatter, ["yaml"])
   .use(remarkGfm, { singleTilde: false })
   .use(remarkMath)
-  .use(remarkStringify, toMarkdownOptions);
+  .use(remarkStringify, toMarkdownOptions)
+  // Frozen here, not at the first `stringify`: `nodeToMarkdown` reads the extensions the
+  // plugins register, and a note with inline maths can be parsed before anything is saved.
+  .freeze();
 
 /** Canonical markdown for a tree. Always ends with exactly one newline (empty doc → ""). */
 export function serialiseMarkdown(tree: Root): string {

@@ -63,8 +63,13 @@ test("a note's target is one of its properties, and the deadline gives a pace", 
   await page.getByTestId("goal-target").fill("100");
   await page.getByTestId("goal-target").press("Enter");
   await expect(page.getByTestId("goals-note-count")).toHaveText("2 of 100 words");
-  // It is front matter, and the Properties panel shows it as the ordinary property it is.
-  await expect(page.getByTestId("properties-panel")).toContainText("target_words");
+  // It is front matter, an ordinary property of the note — the YAML view shows it — but it
+  // is edited in one place, here, so Properties does not list it a second time (WP-5.13).
+  const properties = page.getByTestId("properties-panel");
+  await expect(properties.getByRole("textbox", { name: "target_words" })).toHaveCount(0);
+  await page.getByTestId("properties-raw").click();
+  await expect(page.getByLabel("Front matter YAML")).toHaveValue(/target_words: 100/);
+  await page.getByTestId("properties-raw").click();
 
   // A deadline turns what is left into words a day. Tomorrow leaves today and tomorrow.
   // The app's day is the device's, not UTC's — a deadline built in UTC can land on today.
@@ -79,7 +84,8 @@ test("a note's target is one of its properties, and the deadline gives a pace", 
   await page.getByTestId("goal-target").fill("");
   await page.getByTestId("goal-target").press("Enter");
   await expect(page.getByTestId("goals-note-count")).toHaveCount(0);
-  await expect(page.getByTestId("properties-panel")).not.toContainText("target_words");
+  await page.getByTestId("properties-raw").click();
+  await expect(page.getByLabel("Front matter YAML")).not.toHaveValue(/target_words/);
 });
 
 test("no daily goal is the default, and says where to set one", async ({ page }) => {

@@ -12,6 +12,7 @@ pub mod projects;
 pub mod search;
 pub mod tags;
 pub mod views;
+pub mod words;
 
 use std::collections::HashMap;
 use std::fs;
@@ -27,7 +28,10 @@ use specta::Type;
 use crate::folio::{is_ignored_name, mtime_ms, Folio, FolioError, Result};
 use extract::{extract, NoteFacts};
 
-const SCHEMA_VERSION: i64 = 1;
+/// Raised whenever what the index holds for a note changes meaning, so that the next open
+/// drops the tables and reads every note again. 2 (WP-5.13): `notes.words` is counted by the
+/// editor's rule (`words.rs`) instead of by white space.
+const SCHEMA_VERSION: i64 = 2;
 
 /// Quick Open's view of a note (ADR-007: fuzzy ranking stays in memory on the UI side).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]

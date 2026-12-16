@@ -4,7 +4,15 @@ import { applyYaml, currentYaml } from "@/features/properties/edit";
 import { parseFields, removeField, setField, toYaml } from "@/features/properties/frontmatter";
 import { useSettingsStore } from "@/features/settings/store";
 import styles from "./GoalsSection.module.css";
-import { DEADLINE_KEY, describePace, noteGoal, pacePerDay, TARGET_KEY } from "./goals";
+import {
+  type Book,
+  bookProgress,
+  DEADLINE_KEY,
+  describePace,
+  noteGoal,
+  pacePerDay,
+  TARGET_KEY,
+} from "./goals";
 import { ProgressRing } from "./ProgressRing";
 import { useGoalsStore } from "./store";
 
@@ -14,8 +22,12 @@ const n = (value: number) => value.toLocaleString("en-AU");
  * Goals (Q18), all three opt-in and each kept where it belongs: today's tally is per device,
  * the daily goal is the Folio's, and a note's target is a property of the note — so it
  * travels with the note, survives being read in any other editor, and is searchable.
+ *
+ * A note in a Project that has a target shows the book's progress under its own (WP-5.13):
+ * the chapter's goal and the book's were on two screens that never mentioned each other.
+ * `project` is the Project the open note is in, when it is in one.
  */
-export function GoalsSection() {
+export function GoalsSection({ project }: { project?: Book | null } = {}) {
   const path = useEditorStore((s) => s.path);
   // Re-read the front matter on every document change, the way the Properties panel does.
   useEditorStore((s) => s.doc);
@@ -30,9 +42,13 @@ export function GoalsSection() {
   const goal = noteGoal(fields);
   const pace = goal && path ? describePace(pacePerDay(goal, words, todayIso())) : null;
   const days = streak(dailyGoal);
+  const book = path ? bookProgress(project, path, words) : null;
+  const bookPace = book ? describePace(pacePerDay(book.goal, book.words, todayIso())) : null;
 
   const setTarget = (raw: string) => {
     const value = Math.round(Number(raw.trim()));
+    // Leaving the field as it was found is not an edit.
+    if (raw.trim() === String(goal?.target ?? "")) return;
     applyYaml(
       toYaml(
         raw.trim() && Number.isFinite(value) && value > 0
@@ -143,6 +159,33 @@ export function GoalsSection() {
                 onChange={(e) => setDeadline(e.target.value)}
               />
             </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {book ? (
+        <div className={styles.note} data-testid="goals-project">
+          <div className={styles.bar}>
+            <span
+              className={styles.fill}
+              style={{ width: `${Math.min(100, (book.words / book.goal.target) * 100)}%` }}
+            />
+          </div>
+          <p className={styles.figure} data-testid="goals-project-count">
+            {n(book.words)} of {n(book.goal.target)} words in {book.title}
+          </p>
+          {bookPace ? (
+            <p className={styles.meta} data-testid="goals-project-pace">
+              {bookPace}
+            </p>
+          ) : book.words >= book.goal.target ? (
+            <p className={styles.meta} data-testid="goals-project-pace">
+              Done.
+            </p>
+          ) : book.goal.deadline ? (
+            <p className={styles.meta} data-testid="goals-project-pace">
+              Due {book.goal.deadline}.
+            </p>
           ) : null}
         </div>
       ) : null}

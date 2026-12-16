@@ -185,6 +185,8 @@ export function GraphScreen() {
                 >
                   <span className={styles.dot} style={{ background: c.colour }} />
                   {c.name}
+                  {/* A note in no Bounding is drawn with the Project it is in (WP-5.13). */}
+                  {c.kind === "project" ? <span className={styles.count}>Project</span> : null}
                   <span className={styles.count}>{c.notes}</span>
                 </button>
               </li>
@@ -199,7 +201,9 @@ export function GraphScreen() {
                   onBlur={() => setHighlight(null)}
                 >
                   <span className={styles.ring} />
-                  In no Bounding
+                  {graph.clusters.some((c) => c.kind === "project")
+                    ? "In no Bounding or Project"
+                    : "In no Bounding"}
                   <span className={styles.count}>{loose}</span>
                 </button>
               </li>

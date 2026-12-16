@@ -30,6 +30,45 @@ export function noteGoal(fields: Field[]): NoteGoal | null {
   return { target: Math.round(target), deadline };
 }
 
+/** What a Project's goal needs of the Project: its target and the words of its documents. */
+export interface Book {
+  title: string;
+  target: number | null;
+  deadline: string | null;
+  binder: readonly { path: string; kind: string; include: boolean; words: number }[];
+}
+
+export interface BookProgress {
+  title: string;
+  /** Words in the documents a compile would include — what the Dashboard counts. */
+  words: number;
+  goal: NoteGoal;
+}
+
+/**
+ * How far along the book is, for showing beside a chapter's own goal (WP-5.13): the
+ * Dashboard's figure, with the open document counted as it stands in the editor rather than
+ * as it was last saved, so the two lines move together as you type. Null when the Project has
+ * no target — a Project is not asked for one.
+ */
+export function bookProgress(
+  book: Book | null | undefined,
+  open: string | null,
+  openWords: number,
+): BookProgress | null {
+  if (!book?.target || book.target <= 0) return null;
+  let words = 0;
+  for (const item of book.binder) {
+    if (item.kind !== "note" || !item.include) continue;
+    words += item.path === open ? openWords : item.words;
+  }
+  return {
+    title: book.title,
+    words,
+    goal: { target: Math.round(book.target), deadline: book.deadline },
+  };
+}
+
 /** 0…1. A goal that has been passed reads as full rather than as more than full. */
 export function fraction(done: number, goal: number): number {
   if (goal <= 0) return 0;

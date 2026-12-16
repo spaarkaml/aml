@@ -186,8 +186,13 @@ export function ProjectSection({ project, appearances }: NoteProject) {
         </p>
         <p className={styles.note} data-testid="project-context-seen">
           {where.length === 0
-            ? "Not named in the manuscript yet. It is found by its title and any aliases."
+            ? "Not named in the manuscript yet."
             : `Named in ${where.length} of ${total} ${total === 1 ? "document" : "documents"}`}
+        </p>
+        {/* Backlinks, below, counts by another rule; each says whose answer it is (WP-5.13). */}
+        <p className={styles.note} data-testid="project-context-rule">
+          The story bible reads the manuscript for this name and its aliases, spelled and
+          capitalised as they are here.
         </p>
         {where.length > 0 ? (
           <ul className={styles.mentions} data-testid="project-context-documents">
@@ -273,7 +278,7 @@ export function ProjectSection({ project, appearances }: NoteProject) {
 
       {named.length > 0 ? (
         <div className={styles.group}>
-          <span className={styles.label}>In this document</span>
+          <span className={styles.label}>From the story bible, named in this document</span>
           <ul className={styles.mentions} data-testid="project-context-named">
             {named.map((m) => (
               <li key={m.path}>
