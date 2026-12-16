@@ -221,3 +221,29 @@ test("a new note goes to the Project in front, not beside the note behind it", a
   await expect.poll(async () => Object.keys(await notes(page))).toContain(`${PROJECT}/Untitled.md`);
   expect(Object.keys(await notes(page))).not.toContain("Untitled.md");
 });
+
+test("a synopsis half typed in the Context panel does not follow you into another note", async ({
+  page,
+}) => {
+  await openProject(page);
+  await openDocument(page, "01 Arrival");
+  const panel = page.getByTestId("context-project");
+  if (!(await panel.isVisible())) await page.keyboard.press("ControlOrMeta+Shift+i");
+  // Two documents whose synopsis is the same, so nothing about the value says the note changed.
+  const synopsis = page.getByTestId("project-context-synopsis");
+  await synopsis.fill("");
+  await synopsis.blur();
+  await openDocument(page, "02 The road");
+  await synopsis.fill("");
+  await synopsis.blur();
+  await openDocument(page, "01 Arrival");
+  await synopsis.fill("Half a thought");
+  // By shortcut, with the caret still in the field.
+  await page.keyboard.press("ControlOrMeta+[");
+  await expect(page.getByRole("tab", { selected: true })).toContainText("02 The road");
+  await expect(synopsis).toHaveValue("");
+  await synopsis.focus();
+  await synopsis.blur();
+  await page.waitForTimeout(1300);
+  expect((await notes(page))[`${PROJECT}/part one/02 The road.md`]).not.toContain("Half a thought");
+});

@@ -9,11 +9,10 @@
 //! the order they are written in `boundings.yaml`. A note can be in several and the graph
 //! has to put it somewhere; the order the user wrote is the only answer that is theirs.
 //!
-//! A note in no Bounding that is inside a Project is drawn as that Project's (WP-5.13): the
-//! Bounding prompt does not ask about a Project's notes, because the Project is already
-//! their home, so without this a whole book was drawn as loose notes "in no Bounding". A
-//! Bounding still comes first — it is the grouping the user made by hand — and a Project
-//! never takes a note out of one.
+//! A note in no Bounding that is inside a Project is drawn as that Project's (WP-5.13), so a
+//! book whose chapters have not been given a Bounding is still one territory on the map. A
+//! Bounding always comes first: it is the theme the user gave the note, and a Project never
+//! takes a note out of one.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 

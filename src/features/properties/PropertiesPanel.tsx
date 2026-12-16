@@ -157,7 +157,9 @@ export function PropertiesPanel({
   const hidden = new Set(["type", ...(owned?.(fields, path) ?? [])]);
 
   return (
-    <div className={styles.panel} data-testid="properties-panel">
+    // Keyed by the note: something half typed belongs to the note it was typed in, and a jump
+    // to another one by shortcut must not carry it into that note's front matter.
+    <div key={path} className={styles.panel} data-testid="properties-panel">
       {rawMode ? null : <TypeRow fields={fields} hidden={hidden} update={update} />}
       {rawMode ? (
         <RawYaml yaml={yaml} />

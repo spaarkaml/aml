@@ -65,6 +65,17 @@ describe("the Properties panel (WP-5.13)", () => {
     expect(applyYaml).not.toHaveBeenCalled();
   });
 
+  it("never carries something half typed into another note", () => {
+    render(<PropertiesPanel />);
+    fireEvent.click(screen.getByTestId("properties-raw"));
+    const yaml = () => screen.getByRole("textbox", { name: "Front matter YAML" });
+    fireEvent.change(yaml(), { target: { value: "status: half ty" } });
+    act(() => useEditorStore.setState({ path: "Book/two.md", doc: doc("status: done") }));
+    expect((yaml() as HTMLTextAreaElement).value).toBe("status: done");
+    fireEvent.blur(yaml());
+    expect(applyYaml).not.toHaveBeenCalled();
+  });
+
   it("leaves out the keys another section is editing, and the YAML view still has them", () => {
     render(<PropertiesPanel owned={() => ["status"]} />);
     expect(screen.queryByRole("textbox", { name: "status" })).toBeNull();

@@ -251,10 +251,21 @@ export function ProjectSection({ project, appearances }: NoteProject) {
         </button>
       </div>
 
-      <Field name="synopsis" label="Synopsis" multiline />
+      {/* Keyed by the note, so something half typed never follows you into another one. */}
+      <Field key={`${path}:synopsis`} name="synopsis" label="Synopsis" multiline />
       <div className={styles.pair}>
-        <Field name="status" label="Status" options={valuesUsed(project, "status")} />
-        <Field name="label" label="Label" options={valuesUsed(project, "label")} />
+        <Field
+          key={`${path}:status`}
+          name="status"
+          label="Status"
+          options={valuesUsed(project, "status")}
+        />
+        <Field
+          key={`${path}:label`}
+          name="label"
+          label="Label"
+          options={valuesUsed(project, "label")}
+        />
       </div>
 
       {project.threads.length > 0 ? (
